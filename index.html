@@ -2333,10 +2333,41 @@ function pumpCovers() {
 function saveAllCovers() {
   Object.values(S.items).forEach(it => { if (!it.gone && it.cover && !(COV.map[it.id]?.url === it.cover)) queueCover(it); });
 }
-// A saved copy that fails to load: forget it and show AniList's copy.
+// Covers AniList has replaced: a cover's address changes when AniList swaps the image, and the old address stops
+// working. The address is only refreshed when a title's list entry changes, so a title you finished long ago could keep
+// a dead one. Any cover that fails to load (or is missing) is looked up again, a few at a time, once per session.
+const COVFIX = { tried: new Set(), queue: new Set(), timer: 0, wait: [] };
+function coverBroken(ids) {
+  ids.forEach(id => { if (S.items[id] && !COVFIX.tried.has(id)) { COVFIX.tried.add(id); COVFIX.queue.add(id); } });
+  if (!COVFIX.queue.size) return Promise.resolve(false);
+  clearTimeout(COVFIX.timer);
+  return new Promise(ok => { COVFIX.wait.push(ok); COVFIX.timer = setTimeout(fixCovers, 800); });
+}
+async function fixCovers() {
+  const ids = [...COVFIX.queue], wait = COVFIX.wait; COVFIX.queue.clear(); COVFIX.wait = [];
+  const old = new Map(); let changed = false;
+  try {
+    for (let i = 0; i < ids.length; i += 50) {
+      const { data } = await client().gql('query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id coverImage { large color } } } }', { ids: ids.slice(i, i + 50).map(Number) });
+      for (const m of data.Page?.media || []) {
+        const it = S.items[m.id], url = m.coverImage?.large || '';
+        if (it && url && url !== it.cover) { if (it.cover) old.set(it.cover, it); it.cover = url; it.color = m.coverImage.color || it.color; changed = true; }
+      }
+    }
+  } catch (e) { logError('Cover refresh: ' + e.message); }
+  if (changed) {
+    saveItems();
+    // Swap the new address into covers already on screen (this also fixes the two in Compare).
+    document.querySelectorAll('img[data-remote]').forEach(im => { const it = old.get(im.dataset.remote); if (it) { im.dataset.remote = it.cover; im.src = coverSrc(it); } });
+    if (S.view && S.view !== 'compare' && $('sheet').hidden) go(S.view);
+  }
+  wait.forEach(ok => ok(changed));
+}
+// A saved copy that fails to load: forget it and show AniList's copy. AniList's copy failing too: look it up again.
 document.addEventListener('error', e => {
   const im = e.target;
-  if (im.tagName !== 'IMG' || !im.dataset.remote || im.src === im.dataset.remote) return;
+  if (im.tagName !== 'IMG' || !im.dataset.remote) return;
+  if (im.src === im.dataset.remote) { coverBroken(Object.values(S.items).filter(it => it.cover === im.dataset.remote).map(it => it.id)); return; }
   for (const [id, c] of Object.entries(COV.map)) if (im.src === CAP?.convertFileSrc?.(c.path)) delete COV.map[id];
   store.set('coverFiles', COV.map); im.src = im.dataset.remote;
 }, true);
@@ -2668,6 +2699,8 @@ async function img3x3(ids, o) {
     const big = /\/cover\/medium\//.test(it.cover || '') ? await loadCover({ cover: it.cover.replace('/cover/medium/', '/cover/large/') }) : null;
     covers.set(it.id, big || await loadCover(it));
   }));
+  const missing = items.filter(it => it && !covers.get(it.id)).map(it => it.id);
+  if (missing.length && await coverBroken(missing)) await Promise.all(missing.map(async id => covers.set(id, await loadCover(S.items[id]))));
   const CW = 300, CH = 450, G = 10, P = 30, TH = o.titles ? 76 : 0, HH = o.head ? 110 : 0;
   const W = P * 2 + CW * 3 + G * 2, H = P * 2 + HH + (CH + TH) * 3 + G * 2;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
@@ -3455,6 +3488,7 @@ go(rankedIds().length >= 2 ? 'compare' : 'setup');
 if (S.token && !S.viewer) connect(S.token, !!store.get('token'));
 if (S.gh?.token) cloudSync();
 if (S.viewer && S.token) checkRecent(true);
+setTimeout(() => coverBroken(Object.values(S.items).filter(it => !it.gone && !it.cover && !it.relinkedTo).map(it => it.id)), 4000);
 renderWarn();
 window.APP_READY = true;
 </script>

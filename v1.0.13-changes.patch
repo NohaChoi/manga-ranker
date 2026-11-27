@@ -1,5 +1,5 @@
 diff --git a/index.html b/index.html
-index 1913820..ea27e70 100644
+index 1913820..839a2fc 100644
 --- a/index.html
 +++ b/index.html
 @@ -213,12 +213,14 @@ ol.ilist.num { counter-reset: n; } ol.ilist.num li::before { counter-increment:
@@ -179,7 +179,51 @@ index 1913820..ea27e70 100644
  const mediaLine = m => [m.format === 'ONE_SHOT' ? 'one shot' : m.countryOfOrigin === 'KR' ? 'manhwa' : m.countryOfOrigin === 'CN' || m.countryOfOrigin === 'TW' ? 'manhua' : (m.format || '').toLowerCase().replace('_', ' '),
    m.startDate?.year, m.chapters ? m.chapters + ' ch.' : m.status === 'RELEASING' ? 'ongoing' : ''].filter(Boolean).join(' · ');
  async function searchManga(q) {
-@@ -2414,6 +2444,28 @@ function tasteChartHtml(P) {
+@@ -2303,10 +2333,41 @@ function pumpCovers() {
+ function saveAllCovers() {
+   Object.values(S.items).forEach(it => { if (!it.gone && it.cover && !(COV.map[it.id]?.url === it.cover)) queueCover(it); });
+ }
+-// A saved copy that fails to load: forget it and show AniList's copy.
++// Covers AniList has replaced: a cover's address changes when AniList swaps the image, and the old address stops
++// working. The address is only refreshed when a title's list entry changes, so a title you finished long ago could keep
++// a dead one. Any cover that fails to load (or is missing) is looked up again, a few at a time, once per session.
++const COVFIX = { tried: new Set(), queue: new Set(), timer: 0, wait: [] };
++function coverBroken(ids) {
++  ids.forEach(id => { if (S.items[id] && !COVFIX.tried.has(id)) { COVFIX.tried.add(id); COVFIX.queue.add(id); } });
++  if (!COVFIX.queue.size) return Promise.resolve(false);
++  clearTimeout(COVFIX.timer);
++  return new Promise(ok => { COVFIX.wait.push(ok); COVFIX.timer = setTimeout(fixCovers, 800); });
++}
++async function fixCovers() {
++  const ids = [...COVFIX.queue], wait = COVFIX.wait; COVFIX.queue.clear(); COVFIX.wait = [];
++  const old = new Map(); let changed = false;
++  try {
++    for (let i = 0; i < ids.length; i += 50) {
++      const { data } = await client().gql('query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id coverImage { large color } } } }', { ids: ids.slice(i, i + 50).map(Number) });
++      for (const m of data.Page?.media || []) {
++        const it = S.items[m.id], url = m.coverImage?.large || '';
++        if (it && url && url !== it.cover) { if (it.cover) old.set(it.cover, it); it.cover = url; it.color = m.coverImage.color || it.color; changed = true; }
++      }
++    }
++  } catch (e) { logError('Cover refresh: ' + e.message); }
++  if (changed) {
++    saveItems();
++    // Swap the new address into covers already on screen (this also fixes the two in Compare).
++    document.querySelectorAll('img[data-remote]').forEach(im => { const it = old.get(im.dataset.remote); if (it) { im.dataset.remote = it.cover; im.src = coverSrc(it); } });
++    if (S.view && S.view !== 'compare' && $('sheet').hidden) go(S.view);
++  }
++  wait.forEach(ok => ok(changed));
++}
++// A saved copy that fails to load: forget it and show AniList's copy. AniList's copy failing too: look it up again.
+ document.addEventListener('error', e => {
+   const im = e.target;
+-  if (im.tagName !== 'IMG' || !im.dataset.remote || im.src === im.dataset.remote) return;
++  if (im.tagName !== 'IMG' || !im.dataset.remote) return;
++  if (im.src === im.dataset.remote) { coverBroken(Object.values(S.items).filter(it => it.cover === im.dataset.remote).map(it => it.id)); return; }
+   for (const [id, c] of Object.entries(COV.map)) if (im.src === CAP?.convertFileSrc?.(c.path)) delete COV.map[id];
+   store.set('coverFiles', COV.map); im.src = im.dataset.remote;
+ }, true);
+@@ -2414,6 +2475,28 @@ function tasteChartHtml(P) {
        <span class="tbar"><i class="${b.lift > 0 ? 'pos' : 'neg'}" style="${b.lift > 0 ? 'left:50%' : `left:${50 - pct}%`};width:${pct}%"></i></span><span class="tval">${b.lift > 0 ? '+' : '−'}${Math.abs(b.lift)}</span></div>`; }).join('')}
      <div class="taxis"><span>Ranks lower</span><span>Your average</span><span>Ranks higher</span></div></div>`;
  }
@@ -208,7 +252,7 @@ index 1913820..ea27e70 100644
  function renderTaste() {
    const el = $('in-taste'), P = tasteProfile();
    if (!P) { el.innerHTML = '<p class="muted small">Rank at least 10 titles to see your taste profile.</p>'; return; }
-@@ -2537,6 +2589,98 @@ async function imgTour() {
+@@ -2537,6 +2620,100 @@ async function imgTour() {
    x.textAlign = 'left';
    return c;
  }
@@ -291,6 +335,8 @@ index 1913820..ea27e70 100644
 +    const big = /\/cover\/medium\//.test(it.cover || '') ? await loadCover({ cover: it.cover.replace('/cover/medium/', '/cover/large/') }) : null;
 +    covers.set(it.id, big || await loadCover(it));
 +  }));
++  const missing = items.filter(it => it && !covers.get(it.id)).map(it => it.id);
++  if (missing.length && await coverBroken(missing)) await Promise.all(missing.map(async id => covers.set(id, await loadCover(S.items[id]))));
 +  const CW = 300, CH = 450, G = 10, P = 30, TH = o.titles ? 76 : 0, HH = o.head ? 110 : 0;
 +  const W = P * 2 + CW * 3 + G * 2, H = P * 2 + HH + (CH + TH) * 3 + G * 2;
 +  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
@@ -307,7 +353,7 @@ index 1913820..ea27e70 100644
  async function shareImage(kind) {
    toast('Drawing the image…');
    let c = null, name = 'manga-ranker';
-@@ -2556,11 +2700,14 @@ async function shareImage(kind) {
+@@ -2556,11 +2733,14 @@ async function shareImage(kind) {
      }
    } catch (e) { toast('Could not draw the image: ' + e.message); return; }
    if (!c) { toast('Nothing to draw yet'); return; }
@@ -325,7 +371,7 @@ index 1913820..ea27e70 100644
    $('img-save').onclick = async () => {
      if (IS_APP) {
        try { const r = await plug('Filesystem').writeFile({ path: file, data: url.split(',')[1], directory: 'CACHE' }); await plug('Share').share({ title: 'Manga Ranker', url: r.uri, dialogTitle: 'Share image' }); }
-@@ -2754,7 +2901,9 @@ function mediaExtras(m) {
+@@ -2754,7 +2934,9 @@ function mediaExtras(m) {
    for (const t of m.tags || []) if (t.category && TAGCAT[t.name] !== t.category) { TAGCAT[t.name] = t.category; newCat = true; }
    if (newCat) store.set('tagCats', TAGCAT);
    const alt = [m.title?.english, m.title?.romaji].filter(x => x && x !== m.title?.userPreferred).join(' / ');
@@ -336,7 +382,7 @@ index 1913820..ea27e70 100644
      demo: (m.tags || []).filter(t => DEMO.includes(t.name)).sort((a, b) => b.rank - a.rank)[0]?.name || '' };
  }
  function applyEntry(e, initial) {
-@@ -2848,6 +2997,11 @@ function finishPlacement(id, quiet) {
+@@ -2848,6 +3030,11 @@ function finishPlacement(id, quiet) {
    const it = S.items[id]; delete it.placeAt; touch(it); saveItems(); S.placing = null;
    if (!quiet) { const r = freshPlan().rows.findIndex(x => x.id === id) + 1; toast(`${it.title} placed at #${r}`); }
  }
@@ -348,7 +394,7 @@ index 1913820..ea27e70 100644
  function placementLine(p) {
    const P = S.placing;
    if (!P || !p.includes(P.id)) return '';
-@@ -2862,7 +3016,7 @@ const LOCAL = ['pendingDelete', 'excluded', 'pendingStatus', 'forgotAt', 'resetA
+@@ -2862,7 +3049,7 @@ const LOCAL = ['pendingDelete', 'excluded', 'pendingStatus', 'forgotAt', 'resetA
  const KEEP = new Set([...LOCAL, 'localAt', 'seenAt', 'baseScore', 'addedAt']);
  function snapshot() {
    const items = {};
@@ -357,7 +403,7 @@ index 1913820..ea27e70 100644
    return { format: 'anilist-manga-ranker', version: 2, savedAt: Date.now(), items, events: S.raw, aliases: S.aliases, removed: S.removed,
      settings: S.settings, settingsAt: S.settingsAt || 0, pushes: S.pushes };
  }
-@@ -3055,6 +3209,7 @@ async function cloudSync() {
+@@ -3055,6 +3242,7 @@ async function cloudSync() {
      }
      S.gh.at = Date.now(); store.set('gh', S.gh.remember ? S.gh : null);
      S.cloudHard = S.cloudLocked = false; store.set('syncBroken', null);
@@ -365,7 +411,7 @@ index 1913820..ea27e70 100644
      if (gotNew) { recompute(); if (!valid(S.pair)) S.pair = null; if (!S.busy) go(S.view); toast('Synced picks from your other device'); }
    } catch (e) {
      S.cloudErr = e.message; logError('Sync: ' + e.message);
-@@ -3071,8 +3226,7 @@ async function cloudSync() {
+@@ -3071,8 +3259,7 @@ async function cloudSync() {
  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : new Date(t).toLocaleString(); };
  const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=AniList%20Manga%20Ranker';
  // ── Warnings on the main screen: sync that has stopped working, and sign-ins or tokens about to expire ──
@@ -375,7 +421,7 @@ index 1913820..ea27e70 100644
  function jwtExp(tok) { try { const p = JSON.parse(atob(String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return p.exp > 0 ? p.exp * 1000 : 0; } catch { return 0; } }
  function noteExpiry(kind, v) {
    if (!v) return;
-@@ -3080,8 +3234,34 @@ function noteExpiry(kind, v) {
+@@ -3080,8 +3267,34 @@ function noteExpiry(kind, v) {
    if (!t) return;
    const all = store.get('tokenExp', {}); if (all[kind] === t) return;
    all[kind] = t; store.set('tokenExp', all);
@@ -411,7 +457,7 @@ index 1913820..ea27e70 100644
  const WARN_DAYS = 14;
  function renderWarn() {
    const el = $('warn-banner'); if (!el) return;
-@@ -3111,6 +3291,7 @@ function renderCloud() {
+@@ -3111,6 +3324,7 @@ function renderCloud() {
      el.innerHTML = `<p>Syncing automatically through a private gist on your GitHub account. ${S.cloudBusy ? 'Syncing…' : S.gh.at ? 'Last synced ' + esc(ago(S.gh.at)) + '.' : ''}</p>
        ${S.cloudErr ? `<div class="note bad">${esc(S.cloudErr)}</div>` : ''}
        <div class="actions"><button id="btn-cloud-now" ${S.cloudBusy ? 'disabled' : ''}>Sync now</button><button id="btn-cloud-restore">Restore an earlier version</button><button id="btn-cloud-off">Stop syncing on this device</button></div>
@@ -419,7 +465,7 @@ index 1913820..ea27e70 100644
        <h3 style="margin:16px 0 4px;font-size:15px">Encryption</h3>
        <p class="small muted">${locked ? 'The sync file is encrypted. Enter the passphrase you set on your other device.'
          : has ? 'The sync file is encrypted with the passphrase saved on this device. GitHub only sees scrambled text. Your other devices need the same passphrase.'
-@@ -3121,7 +3302,7 @@ function renderCloud() {
+@@ -3121,7 +3335,7 @@ function renderCloud() {
          <p>With a passphrase, nobody with the gist's link can read your list. Every device needs version 1.0.10 of the app or newer to open an encrypted file.</p>
          <p>There is no way to recover a forgotten passphrase, but your picks are also on each device: delete the gist on GitHub, set a new passphrase here, and this device starts a fresh sync file. Deleting the gist is also how you clear versions that were saved before encryption; they stay readable in its history otherwise.</p>
        </details>`;
@@ -428,7 +474,7 @@ index 1913820..ea27e70 100644
      $('btn-cloud-off').onclick = () => { S.gh = null; S.cloudErr = ''; store.set('gh', null); store.set('syncBroken', null); forgetExpiry('sync'); renderCloud(); toast('This device no longer syncs. Your picks here are kept.'); };
      $('btn-pass').onclick = () => {
        const v = $('gh-pass').value.trim(); if (!v) { $('gh-pass').focus(); return; }
-@@ -3225,7 +3406,7 @@ function renderUpdates(msg) {
+@@ -3225,7 +3439,7 @@ function renderUpdates(msg) {
      ${msg ? `<div class="note">${esc(msg)}</div>` : ''}${UPD.err ? `<div class="note bad">${esc(UPD.err)}</div>` : ''}
      ${UPD.latest ? `<div class="note ok"><b>${esc(UPD.latest.name)}</b> is available.${UPD.latest.notes ? `<br><span class="small">${esc(UPD.latest.notes.split('\n')[0])}</span>` : ''}</div>` : ''}
      ${has ? `<div class="actions">${UPD.latest ? (IS_APP ? `<button class="primary" id="upd-go" ${UPD.busy ? 'disabled' : ''}>Download and install</button>` : `<a class="btn primary" href="${esc(UPD.latest.page)}" target="_blank" rel="noopener">Open release</a>`) : ''}<button id="upd-check" ${UPD.busy ? 'disabled' : ''}>${UPD.busy && !msg ? 'Checking…' : 'Check for updates'}</button><button class="link" id="upd-forget">Remove token</button></div>
@@ -437,7 +483,7 @@ index 1913820..ea27e70 100644
      : `<p class="small muted">${IS_APP ? 'Lets the app download new versions' : 'Lets this page tell you when there is a newer version'} from your private repository <b>${esc(APP_REPO || '')}</b>${IS_APP ? ' and open the installer' : ''}. Needs a GitHub token that can only read that one repository${IS_APP ? '' : ' (the same kind the app uses; you can paste the same one)'}:</p>
        <ol class="steps">
          <li>Open <a href="${TOKEN_HELP}">GitHub → new fine-grained token</a>.</li>
-@@ -3235,7 +3416,7 @@ function renderUpdates(msg) {
+@@ -3235,7 +3449,7 @@ function renderUpdates(msg) {
          <li><b>Generate token</b>, copy it (it starts with <code>github_pat_</code>) and paste it here.</li>
        </ol>
        <div class="inline"><input type="text" id="upd-tok" placeholder="github_pat_…" autocomplete="off" spellcheck="false"><button class="primary" id="upd-save">Save</button></div>`}`;
@@ -446,3 +492,11 @@ index 1913820..ea27e70 100644
    $('upd-check')?.addEventListener('click', () => checkUpdate(true));
    $('upd-forget')?.addEventListener('click', () => { store.set('updToken', null); forgetExpiry('upd'); UPD.latest = null; renderUpdates(); });
    $('upd-save')?.addEventListener('click', () => { const t = $('upd-tok').value.trim(); if (!t) return; store.set('updToken', t); forgetExpiry('upd'); checkUpdate(true); });
+@@ -3274,6 +3488,7 @@ go(rankedIds().length >= 2 ? 'compare' : 'setup');
+ if (S.token && !S.viewer) connect(S.token, !!store.get('token'));
+ if (S.gh?.token) cloudSync();
+ if (S.viewer && S.token) checkRecent(true);
++setTimeout(() => coverBroken(Object.values(S.items).filter(it => !it.gone && !it.cover && !it.relinkedTo).map(it => it.id)), 4000);
+ renderWarn();
+ window.APP_READY = true;
+ </script>
