@@ -213,7 +213,8 @@ ol.ilist.num { counter-reset: n; } ol.ilist.num li::before { counter-increment: 
 .champ { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin: 8px 0; }
 .champ .ccover { width: 160px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; box-shadow: 0 0 0 4px var(--accent); background: var(--soft); } .champ b { font-size: 20px; }
 /* ranking: community */
-.rank-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } .rank-tools .seg { margin: 0 auto 0 0; }
+.rank-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+@media (max-width: 480px) { .rank-tools { gap: 6px; } .rank-tools > button { padding: 8px 10px; } } .rank-tools .seg { margin: 0 auto 0 0; }
 .rf-row #rank-count { margin-left: auto; text-align: right; } #btn-legend { padding: 4px 11px; border-radius: 999px; font-weight: 700; color: var(--muted); }
 .crowd { white-space: nowrap; }
 .ctag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
@@ -227,6 +228,13 @@ ol.ilist.num { counter-reset: n; } ol.ilist.num li::before { counter-increment: 
 .tbar i { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; } .tbar i.pos { background: var(--cpos); } .tbar i.neg { background: var(--cneg); }
 .tval { font-variant-numeric: tabular-nums; color: var(--muted); }
 .taxis { display: grid; grid-template-columns: minmax(90px, 34%) 1fr 1fr 1fr 3em; font-size: 11px; color: var(--muted); } .taxis span:nth-child(1) { grid-column: 2; } .taxis span:nth-child(2) { text-align: center; } .taxis span:nth-child(3) { text-align: right; }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 330px; margin: 8px auto 4px; }
+.g3-cell { padding: 0; aspect-ratio: 2 / 3; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--soft); justify-content: center; font-size: 26px; color: var(--muted); }
+.g3-cell.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.g3-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.g3-res { max-height: 320px; overflow-y: auto; }
+.g3-res button { width: 100%; border: 0; background: none; padding: 3px 2px; text-align: left; border-radius: 6px; }
+.g3-res button:hover { background: var(--soft); } .g3-res .iname { flex: 1; min-width: 0; } .g3-res small { color: var(--muted); }
 .share-prev { width: 100%; border-radius: 10px; border: 1px solid var(--line); margin: 6px 0; }
 /* edit sheet */
 .side-links { display: flex; justify-content: center; gap: 4px; }
@@ -311,7 +319,7 @@ body.sheet-open { overflow: hidden; }
 
     <!-- RANKING -->
     <section class="view" id="v-ranking" hidden>
-      <div class="rank-tools"><div class="seg" id="rank-mode" role="group" aria-label="Show as"><button data-mode="list">List</button><button data-mode="tiers">Tiers</button></div><button id="btn-recommend">Recommend</button><button id="btn-rank-share" aria-label="Share image">Share</button></div>
+      <div class="rank-tools"><div class="seg" id="rank-mode" role="group" aria-label="Show as"><button data-mode="list">List</button><button data-mode="tiers">Tiers</button></div><button id="btn-recommend">Recommend</button><button id="btn-3x3" aria-label="Make a 3 by 3 image">3×3</button><button id="btn-rank-share" aria-label="Share image">Share</button></div>
       <div id="rank-filters">
         <div class="chips" id="rank-views" hidden></div>
         <div class="rf-row"><input type="search" id="rank-q" placeholder="Search titles" autocomplete="off" spellcheck="false"><button id="btn-filters">Filters</button></div>
@@ -1381,6 +1389,7 @@ function detail(id) {
   return d;
 }
 
+$('btn-3x3').onclick = open3x3;
 $('btn-rank-share').onclick = () => shareImage((S.settings.rankMode || 'list') === 'tiers' ? 'tiers' : 'top');
 document.querySelectorAll('#rank-mode button').forEach(b => b.onclick = () => { S.settings.rankMode = b.dataset.mode; store.set('settings', S.settings); renderBoard(); });
 
@@ -2580,6 +2589,98 @@ async function imgTour() {
   x.textAlign = 'left';
   return c;
 }
+// ── 3×3: nine covers in a square grid, the classic "my favorites" image. Starts with your top 9; any square can be
+// changed to any title on your list. The picks are remembered on this device.
+const G3 = { ids: null, sel: null, q: '' };
+const g3opt = () => ({ titles: false, head: false, text: 'My 3×3', ...store.get('grid3opt', {}) });
+const g3pool = () => Object.values(S.items).filter(it => !it.gone && !it.relinkedTo && !it.pendingDelete && it.format !== 'NOVEL');
+function g3top() { return freshPlan().rows.slice(0, 9).map(r => r.id).concat(Array(9).fill(null)).slice(0, 9); }
+function open3x3() {
+  if (!G3.ids) {
+    const saved = store.get('grid3', null);
+    G3.ids = saved && saved.some(id => id && S.items[id]) ? saved.map(id => (id && S.items[id] && !S.items[id].gone ? id : null)).concat(Array(9).fill(null)).slice(0, 9) : g3top();
+  }
+  G3.sel = G3.ids.indexOf(null); if (G3.sel < 0) G3.sel = null;
+  const o = g3opt();
+  $('sheet').hidden = false; document.body.classList.add('sheet-open'); sheetId = null;
+  $('sheet-body').innerHTML = `<div class="sheet-head"><div class="iname"><h2 id="sheet-title">Make a 3×3</h2><small>Tap a square, then pick a title for it. To swap two covers, tap one and then the other.</small></div><button class="link" id="sheet-close">Close</button></div>
+    <div class="g3" id="g3-grid"></div>
+    <div class="actions" style="justify-content:center"><button id="g3-top">Fill with my top 9</button><button id="g3-clear">Clear all</button><button id="g3-empty" hidden>Empty this square</button></div>
+    <div class="field"><span id="g3-label"></span><input type="search" id="g3-q" placeholder="Search your list" autocomplete="off" spellcheck="false" value="${esc(G3.q)}"></div>
+    <ul class="ilist g3-res" id="g3-res"></ul>
+    <label class="row small"><input type="checkbox" id="g3-titles" ${o.titles ? 'checked' : ''}><span>Show titles under the covers</span></label>
+    <label class="row small"><input type="checkbox" id="g3-head" ${o.head ? 'checked' : ''}><span>Add a heading</span></label>
+    <input type="text" id="g3-text" maxlength="60" value="${esc(o.text)}" ${o.head ? '' : 'hidden'}>
+    <div class="actions"><button class="primary" id="g3-make">Make image</button></div>`;
+  $('sheet-close').onclick = closeSheet;
+  const save = () => store.set('grid3', G3.ids);
+  const saveOpt = () => store.set('grid3opt', { titles: $('g3-titles').checked, head: $('g3-head').checked, text: $('g3-text').value.trim() || 'My 3×3' });
+  const draw = () => {
+    $('g3-grid').innerHTML = G3.ids.map((id, i) => `<button class="g3-cell${G3.sel === i ? ' on' : ''}" data-i="${i}" aria-pressed="${G3.sel === i}" aria-label="Square ${i + 1}: ${id ? esc(S.items[id].title) : 'empty'}">${id ? thumb(S.items[id], 'g3-img') : '+'}</button>`).join('');
+    $('g3-grid').querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.i), s = G3.sel;
+      if (s === i) G3.sel = null;
+      else if (s != null && G3.ids[s] && G3.ids[i]) { [G3.ids[s], G3.ids[i]] = [G3.ids[i], G3.ids[s]]; G3.sel = null; save(); }
+      else G3.sel = i;
+      draw();
+    });
+    $('g3-empty').hidden = G3.sel == null || !G3.ids[G3.sel];
+    $('g3-label').textContent = G3.sel == null ? 'Tap a square to change it' : `Title for square ${G3.sel + 1}`;
+    list();
+  };
+  const list = () => {
+    const q = G3.q.trim().toLowerCase(), rank = {}; freshPlan().rows.forEach((r, i) => { rank[r.id] = i + 1; });
+    const used = new Set(G3.ids.filter(Boolean));
+    let pool = g3pool().filter(it => !q || [it.title, it.aniTitle, it.alt].some(t => t && t.toLowerCase().includes(q)));
+    if (!q) pool = pool.filter(it => rank[it.id] && !used.has(it.id));
+    pool.sort((a, b) => (rank[a.id] || 1e9) - (rank[b.id] || 1e9) || a.title.localeCompare(b.title));
+    $('g3-res').innerHTML = pool.length ? pool.slice(0, 40).map(it => `<li><button data-id="${esc(it.id)}" ${G3.sel == null ? 'disabled' : ''}>${thumb(it)}<span class="iname">${esc(it.title)}<br><small>${rank[it.id] ? '#' + rank[it.id] + ' in your ranking' : esc(STATUS[effStatus(it)] || '')}${used.has(it.id) ? ' · already in the grid' : ''}</small></span></button></li>`).join('')
+      : `<li class="muted small">${q ? 'Nothing on your list matches.' : 'Everything you have ranked is already in the grid. Search to add other titles.'}</li>`;
+    $('g3-res').querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+      if (G3.sel == null) return;
+      const id = b.dataset.id, was = G3.ids.indexOf(id);
+      if (was >= 0) G3.ids[was] = G3.ids[G3.sel];   // already in the grid: the two squares swap
+      G3.ids[G3.sel] = id; save();
+      const next = G3.ids.indexOf(null); G3.sel = next >= 0 ? next : null;
+      draw();
+    });
+  };
+  $('g3-q').oninput = () => { G3.q = $('g3-q').value; list(); };
+  $('g3-top').onclick = () => { G3.ids = g3top(); G3.sel = G3.ids.indexOf(null); if (G3.sel < 0) G3.sel = null; save(); draw(); };
+  $('g3-clear').onclick = () => { G3.ids = Array(9).fill(null); G3.sel = 0; save(); draw(); };
+  $('g3-empty').onclick = () => { if (G3.sel != null) { G3.ids[G3.sel] = null; save(); draw(); } };
+  $('g3-titles').onchange = saveOpt;
+  $('g3-head').onchange = () => { $('g3-text').hidden = !$('g3-head').checked; saveOpt(); };
+  $('g3-text').oninput = saveOpt;
+  $('g3-make').onclick = async () => {
+    if (!G3.ids.some(Boolean)) { toast('Put at least one title in the grid'); return; }
+    saveOpt(); toast('Drawing the image…');
+    try { showImage(await img3x3(G3.ids, g3opt()), `manga-3x3-${new Date().toISOString().slice(0, 10)}.png`, open3x3); }
+    catch (e) { toast('Could not draw the image: ' + e.message); }
+  };
+  draw();
+}
+async function img3x3(ids, o) {
+  // The grid draws covers large, so it asks AniList for the bigger cover first (same address with /large/ in place of
+  // /medium/) and falls back to the usual one.
+  const items = ids.map(id => (id ? S.items[id] : null)), covers = new Map();
+  await Promise.all(items.filter(Boolean).map(async it => {
+    const big = /\/cover\/medium\//.test(it.cover || '') ? await loadCover({ cover: it.cover.replace('/cover/medium/', '/cover/large/') }) : null;
+    covers.set(it.id, big || await loadCover(it));
+  }));
+  const CW = 300, CH = 450, G = 10, P = 30, TH = o.titles ? 76 : 0, HH = o.head ? 110 : 0;
+  const W = P * 2 + CW * 3 + G * 2, H = P * 2 + HH + (CH + TH) * 3 + G * 2;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = IMG.bg; x.fillRect(0, 0, W, H); x.textBaseline = 'alphabetic';
+  if (o.head) { x.fillStyle = IMG.ink; x.font = `800 52px ${FONT}`; x.textAlign = 'center'; x.fillText(lines(x, o.text, W - 2 * P, 1)[0] || '', W / 2, P + 64); x.textAlign = 'left'; }
+  items.forEach((it, i) => {
+    const X = P + (i % 3) * (CW + G), Y = P + HH + Math.floor(i / 3) * (CH + TH + G);
+    if (it) drawCover(x, covers.get(it.id), it, X, Y, CW, CH);
+    else { x.fillStyle = IMG.card; rr(x, X, Y, CW, CH, 15); x.fill(); }
+    if (it && o.titles) { x.fillStyle = IMG.ink; x.font = `600 24px ${FONT}`; x.textAlign = 'center'; lines(x, it.title, CW - 10, 2).forEach((l, k) => x.fillText(l, X + CW / 2, Y + CH + 30 + k * 29)); x.textAlign = 'left'; }
+  });
+  return c;
+}
 async function shareImage(kind) {
   toast('Drawing the image…');
   let c = null, name = 'manga-ranker';
@@ -2599,11 +2700,14 @@ async function shareImage(kind) {
     }
   } catch (e) { toast('Could not draw the image: ' + e.message); return; }
   if (!c) { toast('Nothing to draw yet'); return; }
-  const file = kind === 'wrap' ? `${name}.png` : `${name}-${new Date().toISOString().slice(0, 10)}.png`, url = c.toDataURL('image/png');
+  showImage(c, kind === 'wrap' ? `${name}.png` : `${name}-${new Date().toISOString().slice(0, 10)}.png`);
+}
+function showImage(c, file, back) {
+  const url = c.toDataURL('image/png');
   $('sheet').hidden = false; document.body.classList.add('sheet-open'); sheetId = null;
   $('sheet-body').innerHTML = `<div class="sheet-head"><div class="iname"><h2 id="sheet-title">Share image</h2></div><button class="link" id="sheet-close">Close</button></div>
-    <img class="share-prev" alt="Preview of the image" src="${url}"><div class="actions"><button class="primary" id="img-save">${IS_APP ? 'Share or save' : 'Download image'}</button></div>`;
-  $('sheet-close').onclick = closeSheet;
+    <img class="share-prev" alt="Preview of the image" src="${url}"><div class="actions"><button class="primary" id="img-save">${IS_APP ? 'Share or save' : 'Download image'}</button>${back ? '<button id="img-back">Change it</button>' : ''}</div>`;
+  $('sheet-close').onclick = closeSheet; $('img-back')?.addEventListener('click', back);
   $('img-save').onclick = async () => {
     if (IS_APP) {
       try { const r = await plug('Filesystem').writeFile({ path: file, data: url.split(',')[1], directory: 'CACHE' }); await plug('Share').share({ title: 'Manga Ranker', url: r.uri, dialogTitle: 'Share image' }); }
