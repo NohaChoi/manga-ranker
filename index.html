@@ -213,12 +213,14 @@ ol.ilist.num { counter-reset: n; } ol.ilist.num li::before { counter-increment: 
 .champ { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin: 8px 0; }
 .champ .ccover { width: 160px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; box-shadow: 0 0 0 4px var(--accent); background: var(--soft); } .champ b { font-size: 20px; }
 /* ranking: community */
-.rank-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } .rank-tools .seg { margin: 0 auto 0 0; }
+.rank-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+@media (max-width: 480px) { .rank-tools { gap: 6px; } .rank-tools > button { padding: 8px 10px; } } .rank-tools .seg { margin: 0 auto 0 0; }
 .rf-row #rank-count { margin-left: auto; text-align: right; } #btn-legend { padding: 4px 11px; border-radius: 999px; font-weight: 700; color: var(--muted); }
 .crowd { white-space: nowrap; }
 .ctag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
 .ctag.gem { background: var(--info-bg); color: var(--accent); } .ctag.miss { background: var(--warn-bg); color: var(--warn); }
 /* taste profile */
+.alist .iname small { display: block; font-weight: 400; } .alist .iname b + small { display: inline; }
 .tsum p { margin: 6px 0; font-size: 14px; } .tchip { display: inline-block; background: var(--soft); border-radius: 999px; padding: 1px 9px; margin: 2px 2px 2px 0; font-size: 13px; }
 .tchart { display: grid; gap: 4px; } .trow { display: grid; grid-template-columns: minmax(90px, 34%) 1fr 3em; align-items: center; gap: 8px; font-size: 13px; }
 .tlab { text-align: right; overflow-wrap: anywhere; } .tlab small { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -226,6 +228,13 @@ ol.ilist.num { counter-reset: n; } ol.ilist.num li::before { counter-increment: 
 .tbar i { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; } .tbar i.pos { background: var(--cpos); } .tbar i.neg { background: var(--cneg); }
 .tval { font-variant-numeric: tabular-nums; color: var(--muted); }
 .taxis { display: grid; grid-template-columns: minmax(90px, 34%) 1fr 1fr 1fr 3em; font-size: 11px; color: var(--muted); } .taxis span:nth-child(1) { grid-column: 2; } .taxis span:nth-child(2) { text-align: center; } .taxis span:nth-child(3) { text-align: right; }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 330px; margin: 8px auto 4px; }
+.g3-cell { padding: 0; aspect-ratio: 2 / 3; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--soft); justify-content: center; font-size: 26px; color: var(--muted); }
+.g3-cell.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.g3-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.g3-res { max-height: 320px; overflow-y: auto; }
+.g3-res button { width: 100%; border: 0; background: none; padding: 3px 2px; text-align: left; border-radius: 6px; }
+.g3-res button:hover { background: var(--soft); } .g3-res .iname { flex: 1; min-width: 0; } .g3-res small { color: var(--muted); }
 .share-prev { width: 100%; border-radius: 10px; border: 1px solid var(--line); margin: 6px 0; }
 /* edit sheet */
 .side-links { display: flex; justify-content: center; gap: 4px; }
@@ -310,7 +319,7 @@ body.sheet-open { overflow: hidden; }
 
     <!-- RANKING -->
     <section class="view" id="v-ranking" hidden>
-      <div class="rank-tools"><div class="seg" id="rank-mode" role="group" aria-label="Show as"><button data-mode="list">List</button><button data-mode="tiers">Tiers</button></div><button id="btn-recommend">Recommend</button><button id="btn-rank-share" aria-label="Share image">Share</button></div>
+      <div class="rank-tools"><div class="seg" id="rank-mode" role="group" aria-label="Show as"><button data-mode="list">List</button><button data-mode="tiers">Tiers</button></div><button id="btn-recommend">Recommend</button><button id="btn-3x3" aria-label="Make a 3 by 3 image">3×3</button><button id="btn-rank-share" aria-label="Share image">Share</button></div>
       <div id="rank-filters">
         <div class="chips" id="rank-views" hidden></div>
         <div class="rf-row"><input type="search" id="rank-q" placeholder="Search titles" autocomplete="off" spellcheck="false"><button id="btn-filters">Filters</button></div>
@@ -327,6 +336,7 @@ body.sheet-open { overflow: hidden; }
       <div class="empty" id="in-empty" hidden><h2>Nothing to show yet</h2><p class="muted">Import your list in Setup and make some picks.</p></div>
       <div id="in-cards">
         <div class="card"><h2>Taste profile</h2><div id="in-taste"></div></div>
+        <div class="card"><h2>Authors</h2><p class="small muted">Authors with two or more titles in your ranking, by how high their titles stand on average (100 = your top, 0 = your bottom).</p><div id="in-authors"></div></div>
         <div class="card"><h2>Movers</h2><div id="in-movers"></div></div>
         <div class="card"><h2>Your old scores vs your picks</h2><div id="in-old"></div></div>
         <div class="card"><h2>What to read next</h2><p class="small muted">Your Planning list, ordered by how much you'd probably like each title, learned from the genres and tags of everything you've ranked.</p><div id="in-next"></div></div>
@@ -540,7 +550,7 @@ const pairKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
 let PS = null;
 function pairStats(events) {
   if (!PS || PS.arr !== events || events.length < PS.len) {
-    PS = { arr: events, len: 0, seen: new Map(), skipped: new Map(), last: new Map(), tail: [] };
+    PS = { arr: events, len: 0, seen: new Map(), skipped: new Map(), last: new Map(), pairLast: new Map(), tail: [] };
     const ev = byTime(events); PS.sorted = ev; addStats(ev); PS.len = events.length; return PS;
   }
   if (events.length > PS.len) { addStats(events.slice(PS.len)); PS.len = events.length; }
@@ -550,10 +560,18 @@ function addStats(list) {
   for (const e of list) {
     const k = pairKey(e.a, e.b); PS.seen.set(k, (PS.seen.get(k) || 0) + 1);
     if (e.result === 'skip') PS.skipped.set(k, (PS.skipped.get(k) || 0) + 1);
+    else { const pl = PS.pairLast.get(k); if (!pl || pl.t <= e.t) PS.pairLast.set(k, e); }
     if ((PS.last.get(e.a) || 0) < e.t) PS.last.set(e.a, e.t); if ((PS.last.get(e.b) || 0) < e.t) PS.last.set(e.b, e.t);
     PS.tail.push(e); if (PS.tail.length > 8) PS.tail.shift();
   }
 }
+// Second look: tastes change, so an old pick can be asked again, but only for a title the ranking has become a bit
+// unsure about: recent results went against its place (surprise level), or it was reopened or shaken loose after
+// being well compared. Then, half the time, its oldest clear pick from more than six months ago is shown again
+// instead of a new pairing. Asked once: the new answer becomes that pair's latest pick.
+const RECHECK_AGE = 180 * 864e5;
+const unsure = X => (X.p || 0) >= 0.3 || (X.n >= 8 && X.sigma > 0.55 * SIGMA);
+const oldPick = (st, a, b, now = Date.now()) => { const e = st.pairLast.get(pairKey(a, b)); return e && (e.result === 'a' || e.result === 'b') && now - e.t > RECHECK_AGE ? e : null; };
 function choosePair(ids, R, events, { avoid = [], boost = null, focus = null } = {}) {
   ids = ids.filter(id => R[id]);
   if (ids.length < 2) return null;
@@ -584,6 +602,11 @@ function choosePair(ids, R, events, { avoid = [], boost = null, focus = null } =
   for (let i = 0; i < ids.length; i++) { x -= wts[i]; if (x <= 0) { anchor = ids[i]; break; } }
   if (focus && R[focus]) { anchor = focus; recent.delete(focus); }
   const A = R[anchor]; let best = null, bs = -1;
+  if (unsure(A) && (boost?.[anchor] ?? 1) > 0.1 && Math.random() < 0.5) {
+    let old = null; const now = Date.now();
+    for (const id of ids) { if (id === anchor || recent.has(id)) continue; const e = oldPick(st, anchor, id, now); if (e && (!old || e.t < old.e.t)) old = { id, e }; }
+    if (old) return Math.random() < 0.5 ? [anchor, old.id] : [old.id, anchor];
+  }
   for (const id of ids) {
     if (id === anchor) continue;
     const k = pairKey(anchor, id);
@@ -673,7 +696,7 @@ async function fetchViewer(c) {
   return data.Viewer;
 }
 const ENTRY_FIELDS = `id mediaId status raw: score(format: POINT_100) progress repeat private notes updatedAt completedAt { year month day } startedAt { year month day }
-  media { title { userPreferred english romaji } coverImage { large color } format status countryOfOrigin siteUrl chapters genres meanScore popularity isAdult startDate { year } tags { name rank isMediaSpoiler category } }`;
+  media { title { userPreferred english romaji } coverImage { large color } format status countryOfOrigin siteUrl chapters genres meanScore popularity isAdult startDate { year } tags { name rank isMediaSpoiler category } staff(sort: [RELEVANCE, ID], perPage: 4) { edges { role node { id name { full } } } } }`;
 async function fetchList(c, userId) {
   const out = new Map();
   for (let chunk = 1; chunk < 100; chunk++) {
@@ -795,7 +818,7 @@ const store = {
   kind: () => (STORE.db ? 'IndexedDB' : 'localStorage'),
 };
 // ── Error log, for "Copy diagnostics" ──
-const BUILD = '2026-11-12a';
+const BUILD = '2026-11-16a';
 const ERRS = store.get('errors', []);
 function logError(msg) { ERRS.push({ t: Date.now(), m: String(msg).slice(0, 300) }); while (ERRS.length > 30) ERRS.shift(); store.set('errors', ERRS); }
 addEventListener('error', e => logError(`${e.message} (line ${e.lineno})`));
@@ -869,6 +892,7 @@ function hellLine(order, R) {
   const st = ok.reduce((b, x) => (Math.abs((N - x) / N - 0.28) < Math.abs((N - b) / N - 0.28) ? x : b));
   return (mus[st - 1] + mus[st]) / 2;
 }
+const DONE_AT = 0.9;
 function buildPlan() {
   const f = fmt(), ids = rankedIds(), R = S.ratings;
   const order = ids.slice().sort((a, b) => R[b].mu - R[a].mu || R[a].sigma - R[b].sigma);
@@ -895,9 +919,13 @@ function buildPlan() {
     const lowish = hell != null && !rest && R[id].mu < hell && lively;
     return { id, rank: i + 1, target, settled: settled || rest, rest, lowish, changed, top, bottom, state: !changed ? 'ok' : confident || rest ? 'ready' : 'settling' };
   });
+  // The ranking counts as settled once 9 in 10 titles have a settled score. (All of them is the wrong goal: an odd
+  // pick now and then reopens a title or two, so the last few never stay done.) A "picks to go" count was tried and
+  // dropped: in simulated sessions it was off by up to ten times either way.
+  const done = rows.length > 0 && rows.filter(r => !r.settled).length <= Math.floor(rows.length * (1 - DONE_AT));
   const boost = {};
   rows.forEach(r => { boost[r.id] = r.rest ? 0.01 : r.lowish ? 0.08 : r.state === 'settling' ? 4 : r.settled ? 0.3 : 1.5; });
-  S.plan = { rows, note, boost, f, at: Date.now(), events: S.events.length, built: S.events.length, rested: rows.filter(r => r.rest).length, hell };
+  S.plan = { rows, note, boost, f, at: Date.now(), events: S.events.length, built: S.events.length, rested: rows.filter(r => r.rest).length, hell, done };
   return S.plan;
 }
 const planNow = () => (S.plan && S.plan.events === S.events.length ? S.plan : buildPlan());
@@ -928,10 +956,11 @@ function updateMeter() {
   const picks = S.events.filter(e => e.result !== 'skip').length, p = planNow(), n = p.rows.length, s = p.rows.filter(r => r.settled).length;
   $('m-picks').textContent = picks + (picks === 1 ? ' pick' : ' picks');
   $('m-bar').style.width = (n ? s / n * 100 : 0) + '%';
-  $('m-set').textContent = `${s}/${n} confident for now`;
+  const pct = n ? Math.floor(s / n * 100) : 0;
+  $('m-set').textContent = `${pct}% settled`; $('m-set').title = `${s} of ${n} titles have a settled score for now`;
   $('btn-undo').disabled = !S.events.length && !lastForgot();
   const settling = p.rows.filter(r => r.state === 'settling').length, ready = p.rows.filter(r => r.state === 'ready').length;
-  $('focus-line').textContent = (settling ? `Showing mostly the ${settling} titles whose score is still uncertain.` : ready ? `${ready} scores are ready. Push them whenever you like, or keep refining.` : 'Your scores are settled. More picks keep refining the order.')
+  $('focus-line').textContent = (p.done && n - s && (settling || ready) ? 'Your ranking is settled. More picks only fine-tune it. ' : '') + (settling ? `Showing mostly the ${settling} titles whose score is still uncertain.` : ready ? `${ready} scores are ready. Push them whenever you like, or keep refining.` : 'Your scores are settled. More picks keep refining the order.')
     + (p.rested ? ` ${p.rested} title${p.rested === 1 ? ' is' : 's are'} in Elo hell.` : '');
   renderAcct();
 }
@@ -957,7 +986,7 @@ function show(p) {
     $('pick-' + k).className = 'pick';
     $('img-' + k).parentElement.style.background = it.color || '';
   });
-  const pl = tourOn() ? tourLine() : placementLine(p); $('place-line').hidden = !pl; $('place-line').innerHTML = pl;
+  const pl = tourOn() ? tourLine() : placementLine(p) || recheckLine(p); $('place-line').hidden = !pl; $('place-line').innerHTML = pl;
   $('cmp-live').classList.toggle('touring', tourOn());
   $('tour-bracket')?.addEventListener('click', showBracket);
   $('tour-quit')?.addEventListener('click', e => {
@@ -1360,6 +1389,7 @@ function detail(id) {
   return d;
 }
 
+$('btn-3x3').onclick = open3x3;
 $('btn-rank-share').onclick = () => shareImage((S.settings.rankMode || 'list') === 'tiers' ? 'tiers' : 'top');
 document.querySelectorAll('#rank-mode button').forEach(b => b.onclick = () => { S.settings.rankMode = b.dataset.mode; store.set('settings', S.settings); renderBoard(); });
 
@@ -1909,7 +1939,7 @@ function renderInsights() {
   const has = rankedIds().length >= 2;
   $('in-empty').hidden = has; $('in-cards').hidden = !has;
   if (!has) { renderAcct(); return; }
-  for (const f of [renderTaste, renderMovers, renderOldScores, renderNext, renderWrap, renderMatch]) { try { f(); } catch (e) { console.error(e); } }
+  for (const f of [renderTaste, renderAuthors, renderMovers, renderOldScores, renderNext, renderWrap, renderMatch]) { try { f(); } catch (e) { console.error(e); } }
   renderAcct();
 }
 $('wrap-year').onchange = renderWrap;
@@ -1926,7 +1956,7 @@ function deriveEvents() {
 }
 function saveAliases() { store.set('aliases', S.aliases); dirty(); }
 
-const MEDIA_FIELDS = `id type title { userPreferred english romaji } format status chapters startDate { year } countryOfOrigin coverImage { large color } siteUrl genres meanScore popularity isAdult tags { name rank isMediaSpoiler category }`;
+const MEDIA_FIELDS = `id type title { userPreferred english romaji } format status chapters startDate { year } countryOfOrigin coverImage { large color } siteUrl genres meanScore popularity isAdult tags { name rank isMediaSpoiler category } staff(sort: [RELEVANCE, ID], perPage: 4) { edges { role node { id name { full } } } }`;
 const mediaLine = m => [m.format === 'ONE_SHOT' ? 'one shot' : m.countryOfOrigin === 'KR' ? 'manhwa' : m.countryOfOrigin === 'CN' || m.countryOfOrigin === 'TW' ? 'manhua' : (m.format || '').toLowerCase().replace('_', ' '),
   m.startDate?.year, m.chapters ? m.chapters + ' ch.' : m.status === 'RELEASING' ? 'ongoing' : ''].filter(Boolean).join(' · ');
 async function searchManga(q) {
@@ -2303,10 +2333,41 @@ function pumpCovers() {
 function saveAllCovers() {
   Object.values(S.items).forEach(it => { if (!it.gone && it.cover && !(COV.map[it.id]?.url === it.cover)) queueCover(it); });
 }
-// A saved copy that fails to load: forget it and show AniList's copy.
+// Covers AniList has replaced: a cover's address changes when AniList swaps the image, and the old address stops
+// working. The address is only refreshed when a title's list entry changes, so a title you finished long ago could keep
+// a dead one. Any cover that fails to load (or is missing) is looked up again, a few at a time, once per session.
+const COVFIX = { tried: new Set(), queue: new Set(), timer: 0, wait: [] };
+function coverBroken(ids) {
+  ids.forEach(id => { if (S.items[id] && !COVFIX.tried.has(id)) { COVFIX.tried.add(id); COVFIX.queue.add(id); } });
+  if (!COVFIX.queue.size) return Promise.resolve(false);
+  clearTimeout(COVFIX.timer);
+  return new Promise(ok => { COVFIX.wait.push(ok); COVFIX.timer = setTimeout(fixCovers, 800); });
+}
+async function fixCovers() {
+  const ids = [...COVFIX.queue], wait = COVFIX.wait; COVFIX.queue.clear(); COVFIX.wait = [];
+  const old = new Map(); let changed = false;
+  try {
+    for (let i = 0; i < ids.length; i += 50) {
+      const { data } = await client().gql('query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id coverImage { large color } } } }', { ids: ids.slice(i, i + 50).map(Number) });
+      for (const m of data.Page?.media || []) {
+        const it = S.items[m.id], url = m.coverImage?.large || '';
+        if (it && url && url !== it.cover) { if (it.cover) old.set(it.cover, it); it.cover = url; it.color = m.coverImage.color || it.color; changed = true; }
+      }
+    }
+  } catch (e) { logError('Cover refresh: ' + e.message); }
+  if (changed) {
+    saveItems();
+    // Swap the new address into covers already on screen (this also fixes the two in Compare).
+    document.querySelectorAll('img[data-remote]').forEach(im => { const it = old.get(im.dataset.remote); if (it) { im.dataset.remote = it.cover; im.src = coverSrc(it); } });
+    if (S.view && S.view !== 'compare' && $('sheet').hidden) go(S.view);
+  }
+  wait.forEach(ok => ok(changed));
+}
+// A saved copy that fails to load: forget it and show AniList's copy. AniList's copy failing too: look it up again.
 document.addEventListener('error', e => {
   const im = e.target;
-  if (im.tagName !== 'IMG' || !im.dataset.remote || im.src === im.dataset.remote) return;
+  if (im.tagName !== 'IMG' || !im.dataset.remote) return;
+  if (im.src === im.dataset.remote) { coverBroken(Object.values(S.items).filter(it => it.cover === im.dataset.remote).map(it => it.id)); return; }
   for (const [id, c] of Object.entries(COV.map)) if (im.src === CAP?.convertFileSrc?.(c.path)) delete COV.map[id];
   store.set('coverFiles', COV.map); im.src = im.dataset.remote;
 }, true);
@@ -2413,6 +2474,28 @@ function tasteChartHtml(P) {
     return `<div class="trow" role="listitem" title="${esc(tip)}" aria-label="${esc(tip)}"><span class="tlab">${esc(b.name)} <small>${b.n}</small></span>
       <span class="tbar"><i class="${b.lift > 0 ? 'pos' : 'neg'}" style="${b.lift > 0 ? 'left:50%' : `left:${50 - pct}%`};width:${pct}%"></i></span><span class="tval">${b.lift > 0 ? '+' : '−'}${Math.abs(b.lift)}</span></div>`; }).join('')}
     <div class="taxis"><span>Ranks lower</span><span>Your average</span><span>Ranks higher</span></div></div>`;
+}
+// Authors you've read more than once: one title says little about an author, so those are left out.
+let authorsAll = false;
+function authorStats() {
+  const rows = freshPlan().rows, n = rows.length, by = new Map();
+  rows.forEach((r, i) => { for (const [id, name] of S.items[r.id].authors || []) { if (!by.has(id)) by.set(id, { id, name, t: [] }); by.get(id).t.push({ id: r.id, rank: i + 1, s: n > 1 ? 100 - i / (n - 1) * 100 : 100 }); } });
+  const planning = {};
+  for (const it of Object.values(S.items)) if (!it.gone && !it.relinkedTo && effStatus(it) === 'PLANNING') for (const [id] of it.authors || []) (planning[id] ||= []).push(it.title);
+  const list = [...by.values()].filter(a => a.t.length >= 2).map(a => ({ ...a, avg: Math.round(avg(a.t.map(x => x.s))), planning: planning[a.id] || [] })).sort((a, b) => b.avg - a.avg || b.t.length - a.t.length);
+  return { list, loaded: rows.some(r => S.items[r.id].authors) };
+}
+function renderAuthors() {
+  const el = $('in-authors'), A = authorStats();
+  if (!A.loaded) { el.innerHTML = '<p class="muted small">Press <b>Update from AniList</b> in Setup once to load authors.</p>'; return; }
+  if (!A.list.length) { el.innerHTML = '<p class="muted small">No author has two or more titles in your ranking yet.</p>'; return; }
+  const show = authorsAll ? A.list : A.list.slice(0, 8);
+  el.innerHTML = `<ul class="ilist alist">${show.map(a => `<li><span class="iname"><b>${esc(a.name)}</b> <small class="muted">${a.t.length} titles</small>
+      <small class="muted">${a.t.map(x => `#${x.rank} ${esc(S.items[x.id].title)}`).join(' · ')}</small>
+      ${a.planning.length ? `<small class="muted">On your Planning list: ${a.planning.map(esc).join(', ')}</small>` : ''}</span>
+      <span class="ival">${a.avg}</span></li>`).join('')}</ul>
+    ${A.list.length > 8 ? `<div class="actions"><button class="link" id="authors-more">${authorsAll ? 'Show fewer' : `Show all ${A.list.length} authors`}</button></div>` : ''}`;
+  $('authors-more')?.addEventListener('click', () => { authorsAll = !authorsAll; renderAuthors(); });
 }
 function renderTaste() {
   const el = $('in-taste'), P = tasteProfile();
@@ -2537,6 +2620,100 @@ async function imgTour() {
   x.textAlign = 'left';
   return c;
 }
+// ── 3×3: nine covers in a square grid, the classic "my favorites" image. Starts with your top 9; any square can be
+// changed to any title on your list. The picks are remembered on this device.
+const G3 = { ids: null, sel: null, q: '' };
+const g3opt = () => ({ titles: false, head: false, text: 'My 3×3', ...store.get('grid3opt', {}) });
+const g3pool = () => Object.values(S.items).filter(it => !it.gone && !it.relinkedTo && !it.pendingDelete && it.format !== 'NOVEL');
+function g3top() { return freshPlan().rows.slice(0, 9).map(r => r.id).concat(Array(9).fill(null)).slice(0, 9); }
+function open3x3() {
+  if (!G3.ids) {
+    const saved = store.get('grid3', null);
+    G3.ids = saved && saved.some(id => id && S.items[id]) ? saved.map(id => (id && S.items[id] && !S.items[id].gone ? id : null)).concat(Array(9).fill(null)).slice(0, 9) : g3top();
+  }
+  G3.sel = G3.ids.indexOf(null); if (G3.sel < 0) G3.sel = null;
+  const o = g3opt();
+  $('sheet').hidden = false; document.body.classList.add('sheet-open'); sheetId = null;
+  $('sheet-body').innerHTML = `<div class="sheet-head"><div class="iname"><h2 id="sheet-title">Make a 3×3</h2><small>Tap a square, then pick a title for it. To swap two covers, tap one and then the other.</small></div><button class="link" id="sheet-close">Close</button></div>
+    <div class="g3" id="g3-grid"></div>
+    <div class="actions" style="justify-content:center"><button id="g3-top">Fill with my top 9</button><button id="g3-clear">Clear all</button><button id="g3-empty" hidden>Empty this square</button></div>
+    <div class="field"><span id="g3-label"></span><input type="search" id="g3-q" placeholder="Search your list" autocomplete="off" spellcheck="false" value="${esc(G3.q)}"></div>
+    <ul class="ilist g3-res" id="g3-res"></ul>
+    <label class="row small"><input type="checkbox" id="g3-titles" ${o.titles ? 'checked' : ''}><span>Show titles under the covers</span></label>
+    <label class="row small"><input type="checkbox" id="g3-head" ${o.head ? 'checked' : ''}><span>Add a heading</span></label>
+    <input type="text" id="g3-text" maxlength="60" value="${esc(o.text)}" ${o.head ? '' : 'hidden'}>
+    <div class="actions"><button class="primary" id="g3-make">Make image</button></div>`;
+  $('sheet-close').onclick = closeSheet;
+  const save = () => store.set('grid3', G3.ids);
+  const saveOpt = () => store.set('grid3opt', { titles: $('g3-titles').checked, head: $('g3-head').checked, text: $('g3-text').value.trim() || 'My 3×3' });
+  const draw = () => {
+    $('g3-grid').innerHTML = G3.ids.map((id, i) => `<button class="g3-cell${G3.sel === i ? ' on' : ''}" data-i="${i}" aria-pressed="${G3.sel === i}" aria-label="Square ${i + 1}: ${id ? esc(S.items[id].title) : 'empty'}">${id ? thumb(S.items[id], 'g3-img') : '+'}</button>`).join('');
+    $('g3-grid').querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.i), s = G3.sel;
+      if (s === i) G3.sel = null;
+      else if (s != null && G3.ids[s] && G3.ids[i]) { [G3.ids[s], G3.ids[i]] = [G3.ids[i], G3.ids[s]]; G3.sel = null; save(); }
+      else G3.sel = i;
+      draw();
+    });
+    $('g3-empty').hidden = G3.sel == null || !G3.ids[G3.sel];
+    $('g3-label').textContent = G3.sel == null ? 'Tap a square to change it' : `Title for square ${G3.sel + 1}`;
+    list();
+  };
+  const list = () => {
+    const q = G3.q.trim().toLowerCase(), rank = {}; freshPlan().rows.forEach((r, i) => { rank[r.id] = i + 1; });
+    const used = new Set(G3.ids.filter(Boolean));
+    let pool = g3pool().filter(it => !q || [it.title, it.aniTitle, it.alt].some(t => t && t.toLowerCase().includes(q)));
+    if (!q) pool = pool.filter(it => rank[it.id] && !used.has(it.id));
+    pool.sort((a, b) => (rank[a.id] || 1e9) - (rank[b.id] || 1e9) || a.title.localeCompare(b.title));
+    $('g3-res').innerHTML = pool.length ? pool.slice(0, 40).map(it => `<li><button data-id="${esc(it.id)}" ${G3.sel == null ? 'disabled' : ''}>${thumb(it)}<span class="iname">${esc(it.title)}<br><small>${rank[it.id] ? '#' + rank[it.id] + ' in your ranking' : esc(STATUS[effStatus(it)] || '')}${used.has(it.id) ? ' · already in the grid' : ''}</small></span></button></li>`).join('')
+      : `<li class="muted small">${q ? 'Nothing on your list matches.' : 'Everything you have ranked is already in the grid. Search to add other titles.'}</li>`;
+    $('g3-res').querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+      if (G3.sel == null) return;
+      const id = b.dataset.id, was = G3.ids.indexOf(id);
+      if (was >= 0) G3.ids[was] = G3.ids[G3.sel];   // already in the grid: the two squares swap
+      G3.ids[G3.sel] = id; save();
+      const next = G3.ids.indexOf(null); G3.sel = next >= 0 ? next : null;
+      draw();
+    });
+  };
+  $('g3-q').oninput = () => { G3.q = $('g3-q').value; list(); };
+  $('g3-top').onclick = () => { G3.ids = g3top(); G3.sel = G3.ids.indexOf(null); if (G3.sel < 0) G3.sel = null; save(); draw(); };
+  $('g3-clear').onclick = () => { G3.ids = Array(9).fill(null); G3.sel = 0; save(); draw(); };
+  $('g3-empty').onclick = () => { if (G3.sel != null) { G3.ids[G3.sel] = null; save(); draw(); } };
+  $('g3-titles').onchange = saveOpt;
+  $('g3-head').onchange = () => { $('g3-text').hidden = !$('g3-head').checked; saveOpt(); };
+  $('g3-text').oninput = saveOpt;
+  $('g3-make').onclick = async () => {
+    if (!G3.ids.some(Boolean)) { toast('Put at least one title in the grid'); return; }
+    saveOpt(); toast('Drawing the image…');
+    try { showImage(await img3x3(G3.ids, g3opt()), `manga-3x3-${new Date().toISOString().slice(0, 10)}.png`, open3x3); }
+    catch (e) { toast('Could not draw the image: ' + e.message); }
+  };
+  draw();
+}
+async function img3x3(ids, o) {
+  // The grid draws covers large, so it asks AniList for the bigger cover first (same address with /large/ in place of
+  // /medium/) and falls back to the usual one.
+  const items = ids.map(id => (id ? S.items[id] : null)), covers = new Map();
+  await Promise.all(items.filter(Boolean).map(async it => {
+    const big = /\/cover\/medium\//.test(it.cover || '') ? await loadCover({ cover: it.cover.replace('/cover/medium/', '/cover/large/') }) : null;
+    covers.set(it.id, big || await loadCover(it));
+  }));
+  const missing = items.filter(it => it && !covers.get(it.id)).map(it => it.id);
+  if (missing.length && await coverBroken(missing)) await Promise.all(missing.map(async id => covers.set(id, await loadCover(S.items[id]))));
+  const CW = 300, CH = 450, G = 10, P = 30, TH = o.titles ? 76 : 0, HH = o.head ? 110 : 0;
+  const W = P * 2 + CW * 3 + G * 2, H = P * 2 + HH + (CH + TH) * 3 + G * 2;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = IMG.bg; x.fillRect(0, 0, W, H); x.textBaseline = 'alphabetic';
+  if (o.head) { x.fillStyle = IMG.ink; x.font = `800 52px ${FONT}`; x.textAlign = 'center'; x.fillText(lines(x, o.text, W - 2 * P, 1)[0] || '', W / 2, P + 64); x.textAlign = 'left'; }
+  items.forEach((it, i) => {
+    const X = P + (i % 3) * (CW + G), Y = P + HH + Math.floor(i / 3) * (CH + TH + G);
+    if (it) drawCover(x, covers.get(it.id), it, X, Y, CW, CH);
+    else { x.fillStyle = IMG.card; rr(x, X, Y, CW, CH, 15); x.fill(); }
+    if (it && o.titles) { x.fillStyle = IMG.ink; x.font = `600 24px ${FONT}`; x.textAlign = 'center'; lines(x, it.title, CW - 10, 2).forEach((l, k) => x.fillText(l, X + CW / 2, Y + CH + 30 + k * 29)); x.textAlign = 'left'; }
+  });
+  return c;
+}
 async function shareImage(kind) {
   toast('Drawing the image…');
   let c = null, name = 'manga-ranker';
@@ -2556,11 +2733,14 @@ async function shareImage(kind) {
     }
   } catch (e) { toast('Could not draw the image: ' + e.message); return; }
   if (!c) { toast('Nothing to draw yet'); return; }
-  const file = kind === 'wrap' ? `${name}.png` : `${name}-${new Date().toISOString().slice(0, 10)}.png`, url = c.toDataURL('image/png');
+  showImage(c, kind === 'wrap' ? `${name}.png` : `${name}-${new Date().toISOString().slice(0, 10)}.png`);
+}
+function showImage(c, file, back) {
+  const url = c.toDataURL('image/png');
   $('sheet').hidden = false; document.body.classList.add('sheet-open'); sheetId = null;
   $('sheet-body').innerHTML = `<div class="sheet-head"><div class="iname"><h2 id="sheet-title">Share image</h2></div><button class="link" id="sheet-close">Close</button></div>
-    <img class="share-prev" alt="Preview of the image" src="${url}"><div class="actions"><button class="primary" id="img-save">${IS_APP ? 'Share or save' : 'Download image'}</button></div>`;
-  $('sheet-close').onclick = closeSheet;
+    <img class="share-prev" alt="Preview of the image" src="${url}"><div class="actions"><button class="primary" id="img-save">${IS_APP ? 'Share or save' : 'Download image'}</button>${back ? '<button id="img-back">Change it</button>' : ''}</div>`;
+  $('sheet-close').onclick = closeSheet; $('img-back')?.addEventListener('click', back);
   $('img-save').onclick = async () => {
     if (IS_APP) {
       try { const r = await plug('Filesystem').writeFile({ path: file, data: url.split(',')[1], directory: 'CACHE' }); await plug('Share').share({ title: 'Manga Ranker', url: r.uri, dialogTitle: 'Share image' }); }
@@ -2754,7 +2934,9 @@ function mediaExtras(m) {
   for (const t of m.tags || []) if (t.category && TAGCAT[t.name] !== t.category) { TAGCAT[t.name] = t.category; newCat = true; }
   if (newCat) store.set('tagCats', TAGCAT);
   const alt = [m.title?.english, m.title?.romaji].filter(x => x && x !== m.title?.userPreferred).join(' / ');
-  return { pub: m.status || '', year: m.startDate?.year || 0, adult: !!m.isAdult, pop: m.popularity ?? null, alt,
+  // Authors: the people credited with the story, the art or the original work (not translators, letterers, assistants).
+  const authors = m.staff ? [...new Map((m.staff.edges || []).filter(e => e.node?.name?.full && /story|art|creator|script|illustrat/i.test(e.role || '') && !/assist|touch-up|translat|letter|edit|design/i.test(e.role || '')).map(e => [e.node.id, [e.node.id, e.node.name.full]])).values()] : null;
+  return { ...(authors ? { authors } : {}), pub: m.status || '', year: m.startDate?.year || 0, adult: !!m.isAdult, pop: m.popularity ?? null, alt,
     demo: (m.tags || []).filter(t => DEMO.includes(t.name)).sort((a, b) => b.rank - a.rank)[0]?.name || '' };
 }
 function applyEntry(e, initial) {
@@ -2848,6 +3030,11 @@ function finishPlacement(id, quiet) {
   const it = S.items[id]; delete it.placeAt; touch(it); saveItems(); S.placing = null;
   if (!quiet) { const r = freshPlan().rows.findIndex(x => x.id === id) + 1; toast(`${it.title} placed at #${r}`); }
 }
+function recheckLine(p) {
+  const e = oldPick(pairStats(S.events), p[0], p[1]); if (!e) return '';
+  const d = new Date(e.t);
+  return `A second look: you last compared these two in ${MONTHS[d.getMonth()]} ${d.getFullYear()}. Pick whichever you prefer now.`;
+}
 function placementLine(p) {
   const P = S.placing;
   if (!P || !p.includes(P.id)) return '';
@@ -2862,7 +3049,7 @@ const LOCAL = ['pendingDelete', 'excluded', 'pendingStatus', 'forgotAt', 'resetA
 const KEEP = new Set([...LOCAL, 'localAt', 'seenAt', 'baseScore', 'addedAt']);
 function snapshot() {
   const items = {};
-  for (const [k, it] of Object.entries(S.items)) { const { tags, genres, meanScore, ...rest } = it; items[k] = rest; }
+  for (const [k, it] of Object.entries(S.items)) { const { tags, genres, meanScore, authors, ...rest } = it; items[k] = rest; }
   return { format: 'anilist-manga-ranker', version: 2, savedAt: Date.now(), items, events: S.raw, aliases: S.aliases, removed: S.removed,
     settings: S.settings, settingsAt: S.settingsAt || 0, pushes: S.pushes };
 }
@@ -3055,6 +3242,7 @@ async function cloudSync() {
     }
     S.gh.at = Date.now(); store.set('gh', S.gh.remember ? S.gh : null);
     S.cloudHard = S.cloudLocked = false; store.set('syncBroken', null);
+    checkSyncExpiry();
     if (gotNew) { recompute(); if (!valid(S.pair)) S.pair = null; if (!S.busy) go(S.view); toast('Synced picks from your other device'); }
   } catch (e) {
     S.cloudErr = e.message; logError('Sync: ' + e.message);
@@ -3071,8 +3259,7 @@ async function cloudSync() {
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : new Date(t).toLocaleString(); };
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=AniList%20Manga%20Ranker';
 // ── Warnings on the main screen: sync that has stopped working, and sign-ins or tokens about to expire ──
-// AniList's token says when it expires (it's a JWT). GitHub tells in a response header, where the browser lets the
-// page read it; where it doesn't, an expired token shows up as a sync or update error instead.
+// AniList's token says when it expires (it's a JWT). For GitHub tokens see checkSyncExpiry below.
 function jwtExp(tok) { try { const p = JSON.parse(atob(String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return p.exp > 0 ? p.exp * 1000 : 0; } catch { return 0; } }
 function noteExpiry(kind, v) {
   if (!v) return;
@@ -3080,8 +3267,34 @@ function noteExpiry(kind, v) {
   if (!t) return;
   const all = store.get('tokenExp', {}); if (all[kind] === t) return;
   all[kind] = t; store.set('tokenExp', all);
+  const man = store.get('tokenExpManual', {}); if (man[kind]) { delete man[kind]; store.set('tokenExpManual', man); }
 }
-const forgetExpiry = kind => { const all = store.get('tokenExp', {}); if (all[kind]) { delete all[kind]; store.set('tokenExp', all); } };
+// GitHub names a token's expiry date in a response header that web pages aren't allowed to read. The Android app
+// can read it through its own network layer, so there it's checked for the sync token once a day. In a browser the
+// date can't be read at all; Setup has a field to enter it by hand instead.
+let expCheckedAt = 0;
+async function checkSyncExpiry() {
+  if (!IS_APP || !S.gh?.token || Date.now() - expCheckedAt < 864e5) return;
+  expCheckedAt = Date.now();
+  try {
+    const r = await http().get({ url: 'https://api.github.com/rate_limit', headers: { Authorization: 'Bearer ' + S.gh.token, Accept: 'application/vnd.github+json' } });
+    const rh = r.headers || {}, k = Object.keys(rh).find(x => x.toLowerCase() === 'github-authentication-token-expiration');
+    if (k) noteExpiry('sync', rh[k]); else if (r.status === 200 && !store.get('tokenExpManual', {}).sync) forgetExpiry('sync');   // a token with no expiry
+  } catch { expCheckedAt = 0; }
+  renderWarn();
+}
+// The "Token expires on" field: shown where the date can't be read automatically, and as a fallback in the app.
+const expField = kind => { const t = store.get('tokenExp', {})[kind], auto = IS_APP && t && !store.get('tokenExpManual', {})[kind];
+  return auto ? `<p class="small muted">This token expires on ${esc(new Date(t).toLocaleDateString())}. You'll be warned ${WARN_DAYS} days before.</p>`
+    : `<div class="field"><span>Token expires on (optional)</span><input type="date" id="exp-${kind}" value="${t ? (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date(t)) : ''}"></div>
+       <p class="small muted">${IS_APP ? '' : "A web page isn't allowed to read this from GitHub. "}Enter the expiry date GitHub showed when you made the token and you'll be warned ${WARN_DAYS} days before it runs out.</p>`; };
+function wireExpField(kind) {
+  const el = $('exp-' + kind); if (!el) return;
+  el.onchange = () => { const all = store.get('tokenExp', {}), man = store.get('tokenExpManual', {}), t = el.value ? Date.parse(el.value + 'T23:59:59') : 0;
+    if (t) { all[kind] = t; man[kind] = true; } else { delete all[kind]; delete man[kind]; }
+    store.set('tokenExp', all); store.set('tokenExpManual', man); renderWarn(); toast(t ? 'Expiry date saved' : 'Expiry date cleared'); };
+}
+const forgetExpiry = kind => { const all = store.get('tokenExp', {}), man = store.get('tokenExpManual', {}); if (all[kind]) { delete all[kind]; store.set('tokenExp', all); } if (man[kind]) { delete man[kind]; store.set('tokenExpManual', man); } };
 const WARN_DAYS = 14;
 function renderWarn() {
   const el = $('warn-banner'); if (!el) return;
@@ -3111,6 +3324,7 @@ function renderCloud() {
     el.innerHTML = `<p>Syncing automatically through a private gist on your GitHub account. ${S.cloudBusy ? 'Syncing…' : S.gh.at ? 'Last synced ' + esc(ago(S.gh.at)) + '.' : ''}</p>
       ${S.cloudErr ? `<div class="note bad">${esc(S.cloudErr)}</div>` : ''}
       <div class="actions"><button id="btn-cloud-now" ${S.cloudBusy ? 'disabled' : ''}>Sync now</button><button id="btn-cloud-restore">Restore an earlier version</button><button id="btn-cloud-off">Stop syncing on this device</button></div>
+      ${expField('sync')}
       <h3 style="margin:16px 0 4px;font-size:15px">Encryption</h3>
       <p class="small muted">${locked ? 'The sync file is encrypted. Enter the passphrase you set on your other device.'
         : has ? 'The sync file is encrypted with the passphrase saved on this device. GitHub only sees scrambled text. Your other devices need the same passphrase.'
@@ -3121,7 +3335,7 @@ function renderCloud() {
         <p>With a passphrase, nobody with the gist's link can read your list. Every device needs version 1.0.10 of the app or newer to open an encrypted file.</p>
         <p>There is no way to recover a forgotten passphrase, but your picks are also on each device: delete the gist on GitHub, set a new passphrase here, and this device starts a fresh sync file. Deleting the gist is also how you clear versions that were saved before encryption; they stay readable in its history otherwise.</p>
       </details>`;
-    $('btn-cloud-now').onclick = cloudSync; $('btn-cloud-restore').onclick = openRestore;
+    $('btn-cloud-now').onclick = cloudSync; $('btn-cloud-restore').onclick = openRestore; wireExpField('sync');
     $('btn-cloud-off').onclick = () => { S.gh = null; S.cloudErr = ''; store.set('gh', null); store.set('syncBroken', null); forgetExpiry('sync'); renderCloud(); toast('This device no longer syncs. Your picks here are kept.'); };
     $('btn-pass').onclick = () => {
       const v = $('gh-pass').value.trim(); if (!v) { $('gh-pass').focus(); return; }
@@ -3225,7 +3439,7 @@ function renderUpdates(msg) {
     ${msg ? `<div class="note">${esc(msg)}</div>` : ''}${UPD.err ? `<div class="note bad">${esc(UPD.err)}</div>` : ''}
     ${UPD.latest ? `<div class="note ok"><b>${esc(UPD.latest.name)}</b> is available.${UPD.latest.notes ? `<br><span class="small">${esc(UPD.latest.notes.split('\n')[0])}</span>` : ''}</div>` : ''}
     ${has ? `<div class="actions">${UPD.latest ? (IS_APP ? `<button class="primary" id="upd-go" ${UPD.busy ? 'disabled' : ''}>Download and install</button>` : `<a class="btn primary" href="${esc(UPD.latest.page)}" target="_blank" rel="noopener">Open release</a>`) : ''}<button id="upd-check" ${UPD.busy ? 'disabled' : ''}>${UPD.busy && !msg ? 'Checking…' : 'Check for updates'}</button><button class="link" id="upd-forget">Remove token</button></div>
-      <p class="small muted">Checks automatically when you open ${IS_APP ? 'the app' : 'this page'} (at most every 6 hours).</p>`
+      <p class="small muted">Checks automatically when you open ${IS_APP ? 'the app' : 'this page'} (at most every 6 hours).</p>${expField('upd')}`
     : `<p class="small muted">${IS_APP ? 'Lets the app download new versions' : 'Lets this page tell you when there is a newer version'} from your private repository <b>${esc(APP_REPO || '')}</b>${IS_APP ? ' and open the installer' : ''}. Needs a GitHub token that can only read that one repository${IS_APP ? '' : ' (the same kind the app uses; you can paste the same one)'}:</p>
       <ol class="steps">
         <li>Open <a href="${TOKEN_HELP}">GitHub → new fine-grained token</a>.</li>
@@ -3235,7 +3449,7 @@ function renderUpdates(msg) {
         <li><b>Generate token</b>, copy it (it starts with <code>github_pat_</code>) and paste it here.</li>
       </ol>
       <div class="inline"><input type="text" id="upd-tok" placeholder="github_pat_…" autocomplete="off" spellcheck="false"><button class="primary" id="upd-save">Save</button></div>`}`;
-  $('upd-go')?.addEventListener('click', installUpdate);
+  $('upd-go')?.addEventListener('click', installUpdate); wireExpField('upd');
   $('upd-check')?.addEventListener('click', () => checkUpdate(true));
   $('upd-forget')?.addEventListener('click', () => { store.set('updToken', null); forgetExpiry('upd'); UPD.latest = null; renderUpdates(); });
   $('upd-save')?.addEventListener('click', () => { const t = $('upd-tok').value.trim(); if (!t) return; store.set('updToken', t); forgetExpiry('upd'); checkUpdate(true); });
@@ -3274,6 +3488,7 @@ go(rankedIds().length >= 2 ? 'compare' : 'setup');
 if (S.token && !S.viewer) connect(S.token, !!store.get('token'));
 if (S.gh?.token) cloudSync();
 if (S.viewer && S.token) checkRecent(true);
+setTimeout(() => coverBroken(Object.values(S.items).filter(it => !it.gone && !it.cover && !it.relinkedTo).map(it => it.id)), 4000);
 renderWarn();
 window.APP_READY = true;
 </script>
