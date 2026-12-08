@@ -6,8 +6,6 @@
 <title>AniList Manga Ranker</title>
 <style>
 /* ═══ Design tokens ═══ Light is the default; dark follows the system unless Setup → Look picks one (data-theme). */
-@property --ga { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --gb { syntax: '<color>'; inherits: true; initial-value: transparent; }
 :root {
   --bg: #f4f2ee; --card: #ffffff; --ink: #16171b; --muted: #6a6d75; --line: rgba(22, 24, 32, .09); --line-2: rgba(22, 24, 32, .16); --soft: #edebe6; --raise: #f8f7f4;
   --accent: #4f46e5; --accent-2: #9333ea; --accent-ink: #ffffff;
@@ -15,7 +13,7 @@
   --up: #157347; --down: #c0362c; --neg: #c2410c; --cpos: var(--accent); --cneg: #d9732a;
   --shadow: 0 1px 2px rgba(16, 18, 27, .04), 0 6px 20px -6px rgba(16, 18, 27, .10);
   --shadow-lg: 0 2px 6px rgba(16, 18, 27, .06), 0 24px 48px -16px rgba(16, 18, 27, .28);
-  --glass: rgba(255, 255, 255, .72); --amb: .42;
+  --glass: rgba(255, 255, 255, .72);
   --radius: 18px; --r-md: 12px; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.4, .64, 1);
   color-scheme: light;
@@ -25,14 +23,14 @@
   --accent: #8e8cff; --accent-2: #c084fc; --accent-ink: #0c0d18;
   --ok: #6fd3a0; --ok-bg: #15291f; --warn: #f1b75a; --warn-bg: #30230f; --bad: #ff8a80; --bad-bg: #351614; --up: #6fd3a0; --down: #ff8a80; --neg: #fb923c; --cneg: #e08443;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -8px rgba(0, 0, 0, .5); --shadow-lg: 0 2px 8px rgba(0, 0, 0, .4), 0 28px 56px -16px rgba(0, 0, 0, .7);
-  --glass: rgba(22, 23, 29, .74); --amb: .5; color-scheme: dark;
+  --glass: rgba(22, 23, 29, .74); color-scheme: dark;
 } }
 :root[data-theme="dark"] {
   --bg: #0d0e12; --card: #16171d; --ink: #ecedf1; --muted: #989ba5; --line: rgba(255, 255, 255, .07); --line-2: rgba(255, 255, 255, .13); --soft: #1e1f27; --raise: #1b1c23;
   --accent: #8e8cff; --accent-2: #c084fc; --accent-ink: #0c0d18;
   --ok: #6fd3a0; --ok-bg: #15291f; --warn: #f1b75a; --warn-bg: #30230f; --bad: #ff8a80; --bad-bg: #351614; --up: #6fd3a0; --down: #ff8a80; --neg: #fb923c; --cneg: #e08443;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -8px rgba(0, 0, 0, .5); --shadow-lg: 0 2px 8px rgba(0, 0, 0, .4), 0 28px 56px -16px rgba(0, 0, 0, .7);
-  --glass: rgba(22, 23, 29, .74); --amb: .5; color-scheme: dark;
+  --glass: rgba(22, 23, 29, .74); color-scheme: dark;
 }
 /* The accent can come from your #1's cover (Setup → Look); these follow whatever the accent is. */
 :root { --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent); --info-bg: var(--accent-soft); --grad: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--accent-2))); }
@@ -43,10 +41,6 @@ html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
 .app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; max-width: 900px; margin: 0 auto;
   padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
-/* Soft glow in the colors of the two covers on Compare. */
-#ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .6s var(--ease), --ga .8s var(--ease), --gb .8s var(--ease);
-  background: radial-gradient(55% 42% at 22% 26%, var(--ga), transparent 72%), radial-gradient(55% 42% at 78% 26%, var(--gb), transparent 72%); }
-body[data-view="compare"] #ambient { opacity: var(--amb); }
 ::selection { background: var(--accent-soft); }
 a { color: var(--accent); text-underline-offset: 2px; }
 p { margin: 0 0 10px; }
@@ -419,7 +413,6 @@ body.sheet-open { overflow: hidden; }
 </style>
 </head>
 <body>
-<div id="ambient" aria-hidden="true"></div>
 <div class="app">
   <header class="top">
     <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="brand-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent-2)"/></linearGradient></defs>
@@ -1144,8 +1137,7 @@ function show(p) {
     $('pick-' + k).className = 'pick';
     $('img-' + k).parentElement.style.background = it.color || '';
   });
-  // The glow behind the pair takes each cover's main color; the covers rise in.
-  $('ambient').style.setProperty('--ga', S.items[p[0]].color || 'transparent'); $('ambient').style.setProperty('--gb', S.items[p[1]].color || 'transparent');
+  // The covers rise in.
   const du = document.querySelector('.duel'); du.classList.remove('enter', 'picked'); void du.offsetWidth; du.classList.add('enter');
   const pl = tourOn() ? tourLine() : placementLine(p) || recheckLine(p); $('place-line').hidden = !pl; $('place-line').innerHTML = pl;
   $('cmp-live').classList.toggle('touring', tourOn());
@@ -1201,7 +1193,7 @@ function choose(result) {
   // this the follow-up never ended while you kept answering "too close", so the same title came back every pick.)
   else if (S.chain && (S.chain.id === ev.a || S.chain.id === ev.b)) { S.chain = null; S.followUps = []; }
   if (result === 'a' || result === 'b') { $(result === 'a' ? 'pick-a' : 'pick-b').classList.add('win'); $(result === 'a' ? 'pick-b' : 'pick-a').classList.add('lose'); }
-  document.querySelector('.duel').classList.add('picked'); buzz(result === 'tie' ? [8, 50, 8] : 10); sessionTick();
+  document.querySelector('.duel').classList.add('picked'); buzz(result === 'tie' ? 'tie' : 'pick'); sessionTick();
   // The plan (rank → score, settled check) is O(n²); refresh it every few picks, not every pick.
   if (S.plan) { const behind = S.events.length - S.plan.built; S.plan.events = S.events.length; if (behind >= 6) schedulePlan(); } else schedulePlan();
   updateMeter();
@@ -3772,14 +3764,27 @@ function renderLook() {
       `<button data-theme-v="${v}" aria-pressed="${LOOK.theme === v}"><i></i>${l}</button>`).join('')}</div></div>
     <label class="row small"><input type="checkbox" id="look-accent" ${LOOK.coverAccent ? 'checked' : ''}><span><b>Color from your #1.</b> Buttons and highlights take the main color of your top title's cover${top ? ` (now <span class="swatch"></span>${esc(top.title)})` : ''}, so the app changes as your favorite does.</span></label>
     <label class="row small"><input type="checkbox" id="look-calm" ${LOOK.calm ? 'checked' : ''}><span><b>Calm motion.</b> Turns the animations off.</span></label>
-    ${navigator.vibrate ? `<label class="row small"><input type="checkbox" id="look-vib" ${LOOK.vibrate ? 'checked' : ''}><span><b>Vibrate when you pick.</b> A short tap, and a double tap for "Too close".</span></label>` : ''}
+    ${canBuzz() ? `<label class="row small"><input type="checkbox" id="look-vib" ${LOOK.vibrate ? 'checked' : ''}><span><b>Vibrate when you pick.</b> A short tap, and a double tap for "Too close".</span></label>` : ''}
     <p class="small muted" style="margin-top:12px">Kept on this device only.${matchMedia('(hover: hover)').matches ? ' Press <b>?</b> anywhere for keyboard shortcuts.' : ''}</p>`;
   el.querySelectorAll('[data-theme-v]').forEach(b => b.onclick = () => { LOOK.theme = b.dataset.themeV; saveLook(); renderLook(); });
   $('look-accent').onchange = e => { LOOK.coverAccent = e.target.checked; saveLook(); renderLook(); };
   $('look-calm').onchange = e => { LOOK.calm = e.target.checked; saveLook(); };
-  $('look-vib')?.addEventListener('change', e => { LOOK.vibrate = e.target.checked; saveLook(); if (e.target.checked) buzz(12); });
+  $('look-vib')?.addEventListener('change', e => { LOOK.vibrate = e.target.checked; saveLook(); if (e.target.checked) buzz('pick'); });
 }
-const buzz = p => { if (LOOK.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch {} };
+// Vibration. The phone app uses Android's own haptics (the web view's navigator.vibrate stays silent on many phones,
+// e.g. whenever the ringer is off); a phone browser uses navigator.vibrate.
+const canBuzz = () => !!(plug('Haptics') || navigator.vibrate);
+function buzz(kind) {
+  if (!LOOK.vibrate) return;
+  const H = plug('Haptics'), q = pr => { pr?.catch?.(() => {}); };
+  try {
+    if (H) {
+      if (kind === 'tie') { q(H.impact({ style: 'LIGHT' })); setTimeout(() => q(H.impact({ style: 'LIGHT' })), 110); }
+      else if (kind === 'yay') q(H.notification({ type: 'SUCCESS' }));
+      else q(H.impact({ style: 'MEDIUM' }));
+    } else if (navigator.vibrate) navigator.vibrate(kind === 'tie' ? [12, 60, 12] : kind === 'yay' ? [15, 70, 15, 70, 30] : 15);
+  } catch {}
+}
 // The tab pill slides under the selected tab (wide screens; phones use the bottom bar).
 function moveTabInd() {
   const ind = document.querySelector('.tab-ind'), b = document.querySelector('.tabs [aria-selected="true"]');
@@ -3813,7 +3818,7 @@ function sessionTick(undo) {
   }
   S.sess.n++; S.sess.last = now;
   if (MILESTONES.includes(S.sess.n)) {
-    toast(`${S.sess.n} picks this session. Tap the counter to see what moved`); buzz([12, 70, 12, 70, 24]);
+    toast(`${S.sess.n} picks this session. Tap the counter to see what moved`); buzz('yay');
     const b = $('m-session'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
   }
   renderSess();
