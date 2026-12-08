@@ -1193,7 +1193,7 @@ function choose(result) {
   // this the follow-up never ended while you kept answering "too close", so the same title came back every pick.)
   else if (S.chain && (S.chain.id === ev.a || S.chain.id === ev.b)) { S.chain = null; S.followUps = []; }
   if (result === 'a' || result === 'b') { $(result === 'a' ? 'pick-a' : 'pick-b').classList.add('win'); $(result === 'a' ? 'pick-b' : 'pick-a').classList.add('lose'); }
-  document.querySelector('.duel').classList.add('picked'); buzz(result === 'tie' ? 'tie' : 'pick'); sessionTick();
+  document.querySelector('.duel').classList.add('picked'); sessionTick();
   // The plan (rank → score, settled check) is O(n²); refresh it every few picks, not every pick.
   if (S.plan) { const behind = S.events.length - S.plan.built; S.plan.events = S.events.length; if (behind >= 6) schedulePlan(); } else schedulePlan();
   updateMeter();
@@ -3722,9 +3722,9 @@ if (IS_APP) {
 
 
 // ═════════════════════ Look and feel ═════════════════════
-// Theme (match the device, light or dark), the accent taken from your #1's cover, calm motion and vibration. Kept on
+// Theme (match the device, light or dark), the accent taken from your #1's cover and calm motion. Kept on
 // this device only (store 'look'), so each phone or browser can look the way you like.
-var LOOK = Object.assign({ theme: 'auto', coverAccent: true, calm: false, vibrate: true }, store.get('look', {}));
+var LOOK = Object.assign({ theme: 'auto', coverAccent: true, calm: false }, store.get('look', {}));
 const saveLook = () => { store.set('look', LOOK); applyLook(); };
 const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 function rgbHsl([r, g, b]) {
@@ -3764,26 +3764,10 @@ function renderLook() {
       `<button data-theme-v="${v}" aria-pressed="${LOOK.theme === v}"><i></i>${l}</button>`).join('')}</div></div>
     <label class="row small"><input type="checkbox" id="look-accent" ${LOOK.coverAccent ? 'checked' : ''}><span><b>Color from your #1.</b> Buttons and highlights take the main color of your top title's cover${top ? ` (now <span class="swatch"></span>${esc(top.title)})` : ''}, so the app changes as your favorite does.</span></label>
     <label class="row small"><input type="checkbox" id="look-calm" ${LOOK.calm ? 'checked' : ''}><span><b>Calm motion.</b> Turns the animations off.</span></label>
-    ${canBuzz() ? `<label class="row small"><input type="checkbox" id="look-vib" ${LOOK.vibrate ? 'checked' : ''}><span><b>Vibrate when you pick.</b> A short tap, and a double tap for "Too close".</span></label>` : ''}
     <p class="small muted" style="margin-top:12px">Kept on this device only.${matchMedia('(hover: hover)').matches ? ' Press <b>?</b> anywhere for keyboard shortcuts.' : ''}</p>`;
   el.querySelectorAll('[data-theme-v]').forEach(b => b.onclick = () => { LOOK.theme = b.dataset.themeV; saveLook(); renderLook(); });
   $('look-accent').onchange = e => { LOOK.coverAccent = e.target.checked; saveLook(); renderLook(); };
   $('look-calm').onchange = e => { LOOK.calm = e.target.checked; saveLook(); };
-  $('look-vib')?.addEventListener('change', e => { LOOK.vibrate = e.target.checked; saveLook(); if (e.target.checked) buzz('pick'); });
-}
-// Vibration. The phone app uses Android's own haptics (the web view's navigator.vibrate stays silent on many phones,
-// e.g. whenever the ringer is off); a phone browser uses navigator.vibrate.
-const canBuzz = () => !!(plug('Haptics') || navigator.vibrate);
-function buzz(kind) {
-  if (!LOOK.vibrate) return;
-  const H = plug('Haptics'), q = pr => { pr?.catch?.(() => {}); };
-  try {
-    if (H) {
-      if (kind === 'tie') { q(H.impact({ style: 'LIGHT' })); setTimeout(() => q(H.impact({ style: 'LIGHT' })), 110); }
-      else if (kind === 'yay') q(H.notification({ type: 'SUCCESS' }));
-      else q(H.impact({ style: 'MEDIUM' }));
-    } else if (navigator.vibrate) navigator.vibrate(kind === 'tie' ? [12, 60, 12] : kind === 'yay' ? [15, 70, 15, 70, 30] : 15);
-  } catch {}
 }
 // The tab pill slides under the selected tab (wide screens; phones use the bottom bar).
 function moveTabInd() {
@@ -3818,7 +3802,7 @@ function sessionTick(undo) {
   }
   S.sess.n++; S.sess.last = now;
   if (MILESTONES.includes(S.sess.n)) {
-    toast(`${S.sess.n} picks this session. Tap the counter to see what moved`); buzz('yay');
+    toast(`${S.sess.n} picks this session. Tap the counter to see what moved`);
     const b = $('m-session'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
   }
   renderSess();
