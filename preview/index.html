@@ -114,7 +114,7 @@ button:disabled { opacity: .42; cursor: default; }
 button.link { border: 0; padding: 0; background: none; color: var(--accent); font-weight: 600; border-radius: 4px; }
 button.link:hover { text-decoration: underline; background: none; }
 :focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
-input[type=text], input[type=search], input[type=number], input[type=date], textarea, select { font: inherit; color: var(--ink); background: var(--soft); border: 1.5px solid transparent; border-radius: 12px; padding: 9px 12px; width: 100%;
+input[type=text], input[type=search], input[type=number], input[type=url], input[type=date], textarea, select { font: inherit; color: var(--ink); background: var(--soft); border: 1.5px solid transparent; border-radius: 12px; padding: 9px 12px; width: 100%;
   transition: border-color .18s, background .18s, box-shadow .18s; }
 input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); background: var(--card); box-shadow: 0 0 0 4px var(--accent-soft); }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 17px; height: 17px; }
@@ -123,6 +123,17 @@ textarea { min-height: 64px; font-family: var(--mono); font-size: 12px; }
 .inline { display: flex; gap: 8px; } .inline input { flex: 1; min-width: 0; }
 .row { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; } .row input { margin-top: 2px; flex: none; }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.man-top { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 4px; } .man-top .field:last-child { margin-bottom: 0; }
+#man-kind { display: flex; } #man-kind button { flex: 1; padding-inline: 4px; white-space: nowrap; justify-content: center; }
+.man-cover { position: relative; width: 96px; aspect-ratio: 2 / 3; padding: 0; border-radius: 12px; overflow: hidden; border: 1.5px dashed var(--line-2); background: var(--soft); display: grid; place-items: center; box-shadow: none; }
+.man-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.man-cover img[src=""] { display: none; }
+.man-cover span { font-size: 12px; font-weight: 650; color: var(--muted); padding: 6px; text-align: center; }
+.man-cover:has(img:not([src=""])) span { position: absolute; top: 6px; left: 6px; right: 6px; padding: 3px 6px; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 11px; }
+.man-cover:has(img:not([src=""])) { border-style: solid; border-color: transparent; }
+.man-ch { display: flex; align-items: center; gap: 8px; } .man-ch input { flex: 1; min-width: 0; }
+.own-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
+.find-add { width: 100%; justify-content: flex-start; margin-top: 6px; background: none; border: 1.5px dashed var(--line-2); box-shadow: none; font-weight: 650; }
 .kit-paste { background: var(--accent-soft); border-radius: 14px; padding: 12px 14px; margin: 0 0 14px; } .kit-paste p { margin: 0 0 8px; font-size: 14px; }
 .kit-tag { display: inline-block; background: var(--ok-bg); color: var(--ok); border-radius: 999px; padding: 2px 10px; margin: 3px 4px 0 0; font-size: 12px; font-weight: 600; }
 #kit-show { margin-top: 8px; font: 12px var(--mono); }
@@ -545,6 +556,7 @@ body.sheet-open { overflow: hidden; }
         <p class="small muted">Run it again any time to pick up new titles and status changes; your picks are kept.</p>
         <div class="actions"><button class="primary" id="btn-sync" disabled>Import from AniList</button><span class="small muted" id="sync-info"></span></div>
         <div id="sync-status"></div>
+        <p class="small muted" style="margin:10px 0 0">Reading something that isn't on AniList? <button class="link" id="btn-add-own">Add your own title</button>. It's ranked with the rest but never sent to AniList.</p>
         <details class="more"><summary>More about this</summary>
           <p>Reads your list in one request per 500 entries. What gets ranked is set in <b>Ranking rules</b>.</p>
           <p id="recent-info"></p>
@@ -555,7 +567,7 @@ body.sheet-open { overflow: hidden; }
         <div class="field"><span>Rank titles with these statuses</span>
           <div class="chips" id="status-chips"></div></div>
         <div class="field"><span>Leave out titles where I've read fewer than</span>
-          <div class="range"><input type="number" id="opt-minch" min="0" max="50" step="1"> chapters <span class="muted">(Planning titles are always left out; Completed and Rereading always count)</span></div>
+          <div class="range"><input type="number" id="opt-minch" min="0" max="50" step="1"> chapters <span class="muted">(Planning titles are always left out. Completed, Rereading, one shots and titles you've read to the end always count.)</span></div>
           <span class="small muted" id="minch-info" style="font-weight:400"></span></div>
         <label class="row small"><input type="checkbox" id="opt-zero"><span>Treat <b>0 chapters</b> as "not logged": titles you marked as read without entering chapters still count as read. Only 1 or 2 logged chapters count as barely read. <span class="muted" id="zero-info"></span></span></label>
         <label class="row small"><input type="checkbox" id="opt-hell"><span><b>Elo hell</b>: stop refining the exact order of your bottom tier, and rarely show those titles in Compare.</span></label>
@@ -1001,8 +1013,11 @@ const minChapters = () => S.settings.minChapters ?? 3;
 const effStatus = it => it.pendingStatus || it.status, effProgress = it => it.pendingProgress ?? it.progress;
 // Fewer than the minimum chapters read. 0 usually means "never logged" (marked as read without entering chapters),
 // so by default only 1 or more logged chapters count; Completed and Rereading always count as read.
-const lowChapters = (status, progress) => !['COMPLETED', 'REPEATING'].includes(status) && progress != null && (S.settings.zeroUnknown === false || progress > 0) && progress < minChapters();
-const barelyRead = it => lowChapters(effStatus(it), effProgress(it));
+// Short works always count, however few chapters: one shots, titles whose whole run is no longer than the minimum,
+// and anything you've read to the end (even if it isn't marked Completed).
+const shortWork = (it, progress) => !!it && (it.format === 'ONE_SHOT' || it.chapters > 0 && (progress >= it.chapters || progress > 0 && it.chapters <= minChapters()));
+const lowChapters = (status, progress, it) => !['COMPLETED', 'REPEATING'].includes(status) && progress != null && (S.settings.zeroUnknown === false || progress > 0) && progress < minChapters() && !shortWork(it, progress);
+const barelyRead = it => lowChapters(effStatus(it), effProgress(it), it);
 const rankedIds = () => Object.keys(S.items).filter(id => { const it = S.items[id]; return !it.gone && !it.excluded && !it.relinkedTo && !it.pendingDelete && it.format !== 'NOVEL' && effStatus(it) !== 'PLANNING' && !barelyRead(it) && S.settings.statuses.includes(effStatus(it)); });
 function priors() {
   if (!S.settings.prior) return null;
@@ -1052,7 +1067,7 @@ function buildPlan() {
     const it = S.items[id], target = scale[i], b = bands[id], cur = it.score || 0;
     const top = at(b.lo), bottom = at(b.hi), pad = f.tol / 2 + 1e-9;
     const settled = top - bottom <= Math.max(f.step, f.tol) + 1e-9;
-    const changed = !cur || (f.tol ? Math.abs(target - cur) > pad : target !== cur);
+    const changed = !it.manual && (!cur || (f.tol ? Math.abs(target - cur) > pad : target !== cur));   // your own titles: nothing to push
     const confident = cur ? (cur > top + pad || cur < bottom - pad) : top - bottom <= 2 * Math.max(f.step, f.tol) + 1e-9; // unscored: wait for a narrow range
     // Elo hell: even the top of its likely range (rating + one uncertainty) is below the line between your bottom
     // tier and the next. Its exact place among your least favorites doesn't matter, so it's rarely shown and its
@@ -1125,7 +1140,7 @@ function whenRead(it) {
   const ch = it.progress ? 'Read to ch. ' + it.progress + (it.chapters ? ' of ' + it.chapters : '') : '';
   return [ch, upd && (ch ? 'in ' : 'Last read ') + upd].filter(Boolean).join(' ');
 }
-function meta(it) { const kind = it.country === 'KR' ? 'manhwa' : it.country === 'CN' ? 'manhua' : it.country === 'TW' ? 'manhua' : (it.format || '').replace('_', ' ').toLowerCase(); return [STATUS[effStatus(it)], it.format === 'ONE_SHOT' ? 'one shot' : kind].filter(Boolean).join(' · '); }
+function meta(it) { const kind = it.country === 'KR' ? 'manhwa' : it.country === 'CN' ? 'manhua' : it.country === 'TW' ? 'manhua' : (it.format || '').replace('_', ' ').toLowerCase(); return [STATUS[effStatus(it)], it.format === 'ONE_SHOT' ? 'one shot' : kind, it.manual ? 'your own' : ''].filter(Boolean).join(' · '); }
 function preload(p) { p.forEach(id => { const u = coverSrc(S.items[id]); if (u) { const im = new Image(); im.src = u; im.decode?.().catch(() => {}); } }); }
 function show(p) {
   S.pair = p;
@@ -1212,10 +1227,11 @@ function lastForgot() { let b = null; for (const it of pendingList()) if (it.for
 function forget(side) {
   if (S.busy || !S.pair || S.view !== 'compare') return;
   const it = S.items[S.pair[side === 'a' ? 0 : 1]];
-  it.pendingStatus = 'PLANNING'; it.forgotAt = Date.now(); touch(it); saveItems();
+  if (it.manual) { it.status = 'PLANNING'; it.seenAt = Date.now(); } else { it.pendingStatus = 'PLANNING'; it.forgotAt = Date.now(); }
+  touch(it); saveItems();
   S.forgotPair = S.pair.slice();
   recompute(); updateMeter();
-  toast(it.title + ' moves to Planning on your next push');
+  toast(it.title + (it.manual ? ' moved to Planning' : ' moves to Planning on your next push'));
   const p = choosePair(rankedIds(), S.ratings, S.events, { boost: planNow().boost });
   p ? show(p) : renderCompare();
 }
@@ -1261,7 +1277,10 @@ function renderBoard() {
   if (!rankedIds().length) { board.innerHTML = '<li class="empty"><h2>Nothing to rank yet</h2><p class="muted">Import your list in Setup.</p></li>'; renderAcct(); return; }
   const p = freshPlan(), f = p.f, gaps = crowdGaps(p.rows), rows = filterRows(p.rows);
   renderFilterChips(p.rows.length, rows.length);
-  if (!rows.length) { board.innerHTML = '<li class="empty"><p class="muted">No titles match. Clear the search or filters.</p></li>'; renderAcct(); return; }
+  if (!rows.length) {
+    board.innerHTML = `<li class="empty"><p class="muted">No titles match. Clear the search or filters.</p>${RF.q ? `<p><button id="rank-add">Add “${esc(RF.q)}” as your own title</button></p>` : ''}</li>`;
+    $('rank-add')?.addEventListener('click', () => openManual(null, RF.q)); renderAcct(); return;
+  }
   // Draw the first rows now and the rest as you scroll, so a long list opens instantly.
   const openAt = openRow ? rows.findIndex(r => r.id === openRow) : -1;
   board.classList.toggle('anim', !!S.animBoard); S.animBoard = false;
@@ -1937,7 +1956,7 @@ function tasteModel() {
 }
 function renderNext() {
   const el = $('in-next'), M = tasteModel();
-  const plan = Object.values(S.items).filter(it => !it.gone && !it.relinkedTo && it.format !== 'NOVEL' && effStatus(it) === 'PLANNING');
+  const plan = Object.values(S.items).filter(it => !it.gone && !it.manual && !it.relinkedTo && it.format !== 'NOVEL' && effStatus(it) === 'PLANNING');
   if (M.error === 'tags') { el.innerHTML = '<p class="muted small">Press <b>Update from AniList</b> in Setup once to load genres and tags, then come back.</p>'; return; }
   if (M.error) { el.innerHTML = `<p class="muted small">This learns from your ranking, so it needs at least 15 ranked titles (you have ${M.n}).</p>`; return; }
   if (!plan.length) { el.innerHTML = '<p class="muted small">Your Planning list is empty.</p>'; return; }
@@ -2183,8 +2202,8 @@ function autoPlanSweep() {
   }
   const min = minChapters();
   for (const it of Object.values(S.items)) {
-    if (it.gone || it.relinkedTo || it.format === 'NOVEL') continue;
-    const low = ['CURRENT', 'PAUSED', 'DROPPED'].includes(it.status) && lowChapters(it.status, it.progress || 0);
+    if (it.gone || it.manual || it.relinkedTo || it.format === 'NOVEL') continue;
+    const low = ['CURRENT', 'PAUSED', 'DROPPED'].includes(it.status) && lowChapters(it.status, it.progress || 0, it);
     if (low && !it.keepStatus && !it.pendingStatus && it.pendingProgress == null) { it.pendingStatus = 'PLANNING'; it.autoPlan = true; touch(it); }
     else if (!low && it.autoPlan) { delete it.pendingStatus; delete it.autoPlan; touch(it); }
   }
@@ -2194,7 +2213,7 @@ function autoPlanSweep() {
 function changeList() {
   const out = [];
   for (const it of Object.values(S.items)) {
-    if (it.gone) continue;
+    if (it.gone || it.manual) continue;
     if (it.pendingDelete) { out.push({ it, kind: 'delete', what: 'Remove from your AniList list', why: it.format === 'NOVEL' ? 'light novel' : 'you chose to remove it' }); continue; }
     if (it.pendingRelink) { const N = S.items[it.relinkedTo]; out.push({ it, kind: 'relink', what: `Relink to ${N?.title || 'another entry'}`, why: N?.pendingCreate ? 'adds the right entry, removes this one' : 'already on your list; removes this one' }); continue; }
     if (it.relinkedTo) continue;
@@ -2228,6 +2247,7 @@ function openSheetEl() { const sh = $('sheet'); clearTimeout(sheetT); sh.classLi
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 function openEdit(id, focusRelink) {
+  if (S.items[id]?.manual) return openManual(id);
   const it = S.items[id]; if (!it) return;
   sheetId = id; openSheetEl(); document.body.classList.add('sheet-open');
   const N = it.relinkedTo && S.items[it.relinkedTo], st = effStatus(it), pr = effProgress(it);
@@ -2295,7 +2315,7 @@ function showResults(it, list, note) {
 
 // ── Check your links: light novels on a manga list, and more chapters read than the title has ──
 function linkProblems() {
-  return Object.values(S.items).filter(it => !it.gone && !it.relinkedTo && !it.pendingDelete && !it.linkOk).map(it => {
+  return Object.values(S.items).filter(it => !it.gone && !it.manual && !it.relinkedTo && !it.pendingDelete && !it.linkOk).map(it => {
     if (it.format === 'NOVEL') return { it, why: 'Light novel. Did you read the manga?' };
     // Reading sources number chapters differently from AniList (extras, bonus and .5 chapters, split chapters), so a
     // few chapters over is normal. Only a big mismatch suggests the entry is a different series or edition.
@@ -2488,7 +2508,7 @@ function showChampion() {
 const COV = { map: store.get('coverFiles', {}), queue: [], busy: 0 };
 function coverSrc(it) {
   if (!it?.cover) return '';
-  if (!IS_APP || !it.id || !CAP?.convertFileSrc) return it.cover;
+  if (!IS_APP || !it.id || !CAP?.convertFileSrc || it.cover.startsWith('data:')) return it.cover;   // your own covers are already on the device
   const c = COV.map[it.id];
   if (c && c.url === it.cover) return CAP.convertFileSrc(c.path);
   queueCover(it);
@@ -2506,14 +2526,14 @@ function pumpCovers() {
   }
 }
 function saveAllCovers() {
-  Object.values(S.items).forEach(it => { if (!it.gone && it.cover && !(COV.map[it.id]?.url === it.cover)) queueCover(it); });
+  Object.values(S.items).forEach(it => { if (!it.gone && it.cover && !it.cover.startsWith('data:') && !(COV.map[it.id]?.url === it.cover)) queueCover(it); });
 }
 // Covers AniList has replaced: a cover's address changes when AniList swaps the image, and the old address stops
 // working. The address is only refreshed when a title's list entry changes, so a title you finished long ago could keep
 // a dead one. Any cover that fails to load (or is missing) is looked up again, a few at a time, once per session.
 const COVFIX = { tried: new Set(), queue: new Set(), timer: 0, wait: [] };
 function coverBroken(ids) {
-  ids.forEach(id => { if (S.items[id] && !COVFIX.tried.has(id)) { COVFIX.tried.add(id); COVFIX.queue.add(id); } });
+  ids.forEach(id => { if (S.items[id] && !S.items[id].manual && !COVFIX.tried.has(id)) { COVFIX.tried.add(id); COVFIX.queue.add(id); } });
   if (!COVFIX.queue.size) return Promise.resolve(false);
   clearTimeout(COVFIX.timer);
   return new Promise(ok => { COVFIX.wait.push(ok); COVFIX.timer = setTimeout(fixCovers, 800); });
@@ -2569,12 +2589,12 @@ function openAbout(id, fromCompare) {
     ${it.notes ? `<p class="small"><b>Your notes:</b> ${esc(it.notes)}</p>` : ''}
     ${tags.length ? `<div class="chips about-tags">${tags.map(t => `<span class="tchip">${esc(t)}</span>`).join('')}</div>` : ''}
     ${RT && RT.n ? `<div class="small about-h2h"><p style="margin:10px 0 4px"><b>Past matchups:</b> ${RT.w} win${RT.w === 1 ? '' : 's'} · ${RT.l} loss${RT.l === 1 ? '' : 'es'}${RT.d ? ' · ' + RT.d + ' tie' + (RT.d === 1 ? '' : 's') : ''}</p>${matchupsHtml(id, 6)}</div>` : ''}
-    <div class="about-desc small muted" id="about-desc">${S.viewer ? 'Loading the synopsis…' : 'Connect AniList to see the synopsis.'}</div>
-    <div class="actions">${fromCompare ? '<button id="ab-forgot">Forgot this one</button>' : ''}<button id="ab-edit">Edit or relink</button><a class="btn" href="${esc(it.url)}" target="_blank" rel="noopener">Open on AniList</a></div>`;
+    ${it.manual ? '<p class="small muted"><span class="own-tag">Your own title</span> Not on AniList, so it is ranked here but never pushed.</p>' : `<div class="about-desc small muted" id="about-desc">${S.viewer ? 'Loading the synopsis…' : 'Connect AniList to see the synopsis.'}</div>`}
+    <div class="actions">${fromCompare ? '<button id="ab-forgot">Forgot this one</button>' : ''}<button id="ab-edit">${it.manual ? 'Edit' : 'Edit or relink'}</button>${it.manual ? '' : `<a class="btn" href="${esc(it.url)}" target="_blank" rel="noopener">Open on AniList</a>`}</div>`;
   $('sheet-close').onclick = closeSheet;
   $('ab-edit').onclick = () => openEdit(id);
   $('ab-forgot')?.addEventListener('click', () => { closeSheet(); forget(S.pair && S.pair[0] === id ? 'a' : 'b'); });
-  if (S.viewer) aboutText(id).then(t => { if ($('about-desc')) $('about-desc').textContent = t || 'AniList has no synopsis for this title.'; })
+  if (S.viewer && !it.manual) aboutText(id).then(t => { if ($('about-desc')) $('about-desc').textContent = t || 'AniList has no synopsis for this title.'; })
     .catch(() => { if ($('about-desc')) $('about-desc').textContent = "Couldn't load the synopsis right now."; });
 }
 (function () {
@@ -3008,7 +3028,7 @@ function renderSetup() {
   $('btn-unex')?.addEventListener('click', () => { ex.forEach(it => { it.excluded = false; touch(it); }); saveItems(); recompute(); $('ex-line').remove(); renderAcct(); });
   $('opt-prior').checked = S.settings.prior;
   $('opt-minch').value = minChapters();
-  const few = Object.values(S.items).filter(it => !it.gone && !it.relinkedTo && it.format !== 'NOVEL' && ['CURRENT', 'PAUSED', 'DROPPED'].includes(it.status) && lowChapters(it.status, it.progress || 0)).length;
+  const few = Object.values(S.items).filter(it => !it.gone && !it.relinkedTo && it.format !== 'NOVEL' && ['CURRENT', 'PAUSED', 'DROPPED'].includes(it.status) && lowChapters(it.status, it.progress || 0, it)).length;
   const zero = Object.values(S.items).filter(it => !it.gone && !it.relinkedTo && it.format !== 'NOVEL' && it.status !== 'PLANNING' && !(it.progress > 0)).length;
   $('opt-zero').checked = S.settings.zeroUnknown !== false;
   $('zero-info').textContent = zero ? `${zero} title${zero === 1 ? ' has' : 's have'} 0 chapters logged.` : '';
@@ -3058,7 +3078,7 @@ $('btn-sync').onclick = async () => {
     if (changedFmt || store.get('scoreVer', 0) < 2) { for (const [mid, e] of list) if (S.items[mid]) { S.items[mid].baseScore = e.score || 0; S.items[mid].score = e.score || 0; } store.set('scoreVer', 2); }
     const first = !S.lastSync, news = { added: 0, placed: [], reopened: [] };
     for (const [, e] of list) collect(news, applyEntry(e, first));
-    for (const [k, it] of Object.entries(S.items)) if (!list.has(Number(k)) && !it.pendingCreate) it.gone = true;
+    for (const [k, it] of Object.entries(S.items)) if (!list.has(Number(k)) && !it.pendingCreate && !it.manual) it.gone = true;
     autoPlanSweep();
     saveItems(); S.lastSync = Date.now(); store.set('lastSync', S.lastSync); recompute(); S.pair = null; lastRecent = Date.now();
     status('sync-status', `${list.size} titles read${news.added && !first ? `, ${news.added} new` : ''}.${news.placed.length ? ` ${news.placed.length} to place in Compare.` : ''} Start comparing whenever you are ready.`, 'ok');
@@ -3103,7 +3123,7 @@ $('btn-reset').onclick = () => {
 
 // ═════════════════════ Keeping up with what you read ═════════════════════
 // One AniList entry → the item. Used by the full import and by the quick "recent reads" check.
-const canRank = it => !it.gone && !it.relinkedTo && it.format !== 'NOVEL' && it.status !== 'PLANNING' && !lowChapters(it.status, it.progress || 0) && S.settings.statuses.includes(it.status);
+const canRank = it => !it.gone && !it.relinkedTo && it.format !== 'NOVEL' && it.status !== 'PLANNING' && !lowChapters(it.status, it.progress || 0, it) && S.settings.statuses.includes(it.status);
 // Details used by the Ranking filters: publishing status, start year, 18+, popularity, audience, other titles for search.
 function mediaExtras(m) {
   let newCat = false;
@@ -3823,6 +3843,110 @@ function openRecap() {
   $('sheet-close').onclick = closeSheet;
 }
 
+// ═════════════════════ Your own titles ═════════════════════
+// For manga that isn't on AniList. Kept with your other titles (and synced), ranked like the rest, never sent to
+// AniList: no score push, no list changes. Ids start with "u" so they can't clash with AniList's numbers.
+const OWN_KINDS = { manga: ['MANGA', 'JP', 'Manga'], manhwa: ['MANGA', 'KR', 'Manhwa'], manhua: ['MANGA', 'CN', 'Manhua'], oneshot: ['ONE_SHOT', 'JP', 'One shot'] };
+const OWN_STATUS = ['COMPLETED', 'CURRENT', 'REPEATING', 'PAUSED', 'DROPPED', 'PLANNING'];
+const hex2 = n => n.toString(16).padStart(2, '0'), avgHex = (g, w, h) => {
+  const d = g.getImageData(0, 0, w, h).data; let r = 0, gg = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 64) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+  return '#' + [r, gg, b].map(v => hex2(Math.round(v / n))).join('');
+};
+// A cover for a title without a picture: its name on a color picked from the name.
+function makeCover(title) {
+  const c = document.createElement('canvas'); c.width = 240; c.height = 360; const g = c.getContext('2d');
+  let h = 7; for (const ch of title) h = (h * 31 + ch.codePointAt(0)) % 360;
+  const gr = g.createLinearGradient(0, 0, 240, 360); gr.addColorStop(0, `hsl(${h} 58% 46%)`); gr.addColorStop(1, `hsl(${(h + 35) % 360} 62% 20%)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 240, 360);
+  const color = avgHex(g, 240, 360);
+  g.fillStyle = 'rgba(255, 255, 255, .09)'; g.beginPath(); g.arc(210, 40, 120, 0, 7); g.fill();
+  const wrap = size => {
+    g.font = `800 ${size}px Inter, system-ui, sans-serif`; const out = []; let line = '';
+    for (const word of title.split(/\s+/).filter(Boolean)) {
+      const parts = g.measureText(word).width > 200 ? [...word] : [word];   // long words and CJK titles break anywhere
+      for (const w of parts) { const t = line ? line + (parts.length > 1 ? '' : ' ') + w : w; if (g.measureText(t).width > 200 && line) { out.push(line); line = w; } else line = t; }
+    }
+    if (line) out.push(line); return out;
+  };
+  let size = 34, lines = wrap(size); while (size > 16 && lines.length * size * 1.15 > 250) lines = wrap(size -= 2);
+  g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  lines.forEach((l, i) => g.fillText(l, 20, 330 - (lines.length - 1 - i) * size * 1.15));
+  return { cover: c.toDataURL('image/jpeg', 0.86), color };
+}
+// A picture from the phone or computer, made small enough to sync (about 15 KB).
+function pictureCover(file) {
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 300 / im.width, 450 / im.height), w = Math.max(1, Math.round(im.width * s)), h = Math.max(1, Math.round(im.height * s));
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+      URL.revokeObjectURL(url); ok({ cover: c.toDataURL('image/jpeg', 0.8), color: avgHex(g, w, h) });
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); bad(new Error('not a picture')); };
+    im.src = url;
+  });
+}
+function openManual(id, preset) {
+  const it = id ? S.items[id] : null;
+  const kindNow = it ? (it.format === 'ONE_SHOT' ? 'oneshot' : it.country === 'KR' ? 'manhwa' : it.country === 'CN' || it.country === 'TW' ? 'manhua' : 'manga') : 'manga';
+  let kind = kindNow, pic = it && !it.autoCover ? { cover: it.cover, color: it.color } : null, sure = false;
+  openSheetEl(); document.body.classList.add('sheet-open'); sheetId = null;
+  $('sheet-body').innerHTML = `<div class="sheet-head"><div class="iname"><h2 id="sheet-title">${it ? 'Edit your title' : 'Add your own title'}</h2><small>For manga that isn't on AniList. Ranked with the rest, never sent to AniList.</small></div><button class="link" id="sheet-close">Close</button></div>
+    <div class="man-top">
+      <button class="man-cover" id="man-pic" type="button" aria-label="Choose a cover picture"><img id="man-img" alt="" src=""><span id="man-pic-l">Add a cover</span></button>
+      <div>
+        <div class="field" style="margin-top:0"><span>Title</span><input type="text" id="man-title" autocomplete="off" spellcheck="false" placeholder="Title"></div>
+        <div class="field"><span>Status</span><select id="man-status">${OWN_STATUS.map(st => `<option value="${st}">${esc(STATUS[st])}</option>`).join('')}</select></div>
+      </div>
+    </div>
+    <div class="field"><span>Kind</span><div class="seg" id="man-kind">${Object.entries(OWN_KINDS).map(([k, v]) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${v[2]}</button>`).join('')}</div></div>
+    <div class="field"><span>Chapters</span><div class="man-ch"><input type="number" id="man-prog" min="0" inputmode="numeric" placeholder="Read"><span class="muted">of</span><input type="number" id="man-ch" min="0" inputmode="numeric" placeholder="Total, if known"></div></div>
+    <div class="field"><span>Cover picture <span class="muted" style="font-weight:400">(optional)</span></span><div class="inline"><input type="url" id="man-url" placeholder="Paste an image link" autocomplete="off" spellcheck="false"><button type="button" id="man-file-btn">Choose a picture</button></div></div>
+    <input type="file" id="man-file" accept="image/*" hidden>
+    <p class="small muted">Without a picture it gets a cover with its title on it.</p>
+    <div class="actions"><button class="primary" id="man-save">${it ? 'Save' : 'Add to my ranking'}</button>${it ? '<button class="danger" id="man-del">Delete this title</button>' : ''}</div>`;
+  $('sheet-close').onclick = closeSheet;
+  const title = $('man-title'), img = $('man-img');
+  title.value = it ? it.title : preset || ''; $('man-status').value = it ? it.status : 'COMPLETED';
+  $('man-prog').value = it && it.progress ? it.progress : ''; $('man-ch').value = it && it.chapters ? it.chapters : '';
+  if (pic?.cover && !pic.cover.startsWith('data:')) $('man-url').value = pic.cover;
+  const preview = () => { img.src = pic?.cover || (title.value.trim() ? makeCover(title.value.trim()).cover : ''); $('man-pic-l').textContent = pic ? 'Change' : 'Add a cover'; };
+  let pt = 0; title.oninput = () => { clearTimeout(pt); pt = setTimeout(preview, 250); };
+  preview();
+  $('man-kind').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; $('man-kind').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); if (kind === 'oneshot' && !$('man-ch').value) $('man-ch').value = 1; });
+  $('man-pic').onclick = $('man-file-btn').onclick = () => $('man-file').click();
+  $('man-file').onchange = async e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    try { pic = await pictureCover(f); $('man-url').value = ''; preview(); } catch { toast("That file isn't a picture"); }
+  };
+  $('man-url').onchange = () => {
+    const u = $('man-url').value.trim();
+    if (!u) { pic = null; preview(); return; }
+    if (!/^https?:\/\//i.test(u)) { toast('Paste a link that starts with https://'); return; }
+    const t = new Image(); t.onload = () => { pic = { cover: u, color: '' }; preview(); }; t.onerror = () => toast("Couldn't load a picture from that link"); t.src = u;
+  };
+  if (!it) setTimeout(() => title.focus(), 80);
+  $('man-save').onclick = () => {
+    const name = title.value.trim(); if (!name) { title.focus(); toast('Give it a title'); return; }
+    const num = v => { const n = parseInt(v, 10); return n > 0 ? n : 0; };
+    const now = Date.now(), [format, country] = OWN_KINDS[kind], auto = !pic, cov = pic || makeCover(name);
+    let T = it;
+    if (!T) { const nid = 'u' + now.toString(36) + Math.random().toString(36).slice(2, 6); T = S.items[nid] = { id: nid, manual: true, addedAt: now, baseScore: 0, score: 0, excluded: false, genres: [], tags: [], meanScore: 0, notes: '', url: '', chapters: 0 }; }
+    const wasRanked = it ? canRank(it) : false;
+    Object.assign(T, { title: name, aniTitle: name, status: $('man-status').value, progress: num($('man-prog').value), chapters: num($('man-ch').value), format, country,
+      cover: cov.cover, color: cov.color || '', autoCover: auto, gone: false, seenAt: now });
+    if (!wasRanked && canRank(T) && !S.events.some(e => e.a === T.id || e.b === T.id)) T.placeAt = now;   // a few quick picks find its place
+    touch(T); saveItems(); recompute(); S.pair = null; closeSheet();
+    toast(it ? 'Saved' : canRank(T) ? `${name} added. Compare will place it with a few quick picks.` : `${name} added`);
+  };
+  $('man-del')?.addEventListener('click', e => {
+    if (!sure) { sure = true; e.target.textContent = 'Tap again to delete'; return; }
+    it.gone = true; it.seenAt = Date.now(); delete it.placeAt; touch(it); saveItems(); recompute(); S.pair = null; closeSheet(); toast(it.title + ' deleted. Its picks are kept in your history.');
+  });
+}
+$('btn-add-own').onclick = () => openManual();
+
 // ═════════════════════ Quick find and shortcuts ═════════════════════
 // Find any title on your list from anywhere: the search button, "/" or Ctrl+K. Opens the title's page.
 function openFind() {
@@ -3840,8 +3964,10 @@ function openFind() {
     sel = Math.min(sel, Math.max(0, list.length - 1));
     $('find-res').innerHTML = (!q && list.length ? '<li class="flabel" style="padding:6px 8px 2px">Recently compared</li>' : '')
       + (list.length ? list.map((it, i) => `<li><button role="option" data-i="${i}" aria-selected="${i === sel}">${thumb(it)}<span class="iname">${esc(it.title)}<small>${esc(meta(it))}</small></span><span class="k">${rank[it.id] ? '#' + rank[it.id] : esc(STATUS[effStatus(it)] || '')}</span></button></li>`).join('')
-        : q ? '<li class="muted small" style="padding:10px 8px">Nothing on your list matches.</li>' : '');
+        : q ? '<li class="muted small" style="padding:10px 8px">Nothing on your list matches.</li>' : '')
+      + `<li><button class="find-add" id="find-add">＋ ${q ? `Add “${esc($('find-q').value.trim())}” as your own title` : 'Add your own title (not on AniList)'}</button></li>`;
     $('find-res').querySelectorAll('[data-i]').forEach(b => b.onclick = () => openAbout(list[Number(b.dataset.i)].id));
+    $('find-add').onclick = () => openManual(null, $('find-q').value.trim());
   };
   $('find-q').oninput = () => { sel = 0; draw(); };
   $('find-q').onkeydown = e => {
