@@ -123,6 +123,15 @@ textarea { min-height: 64px; font-family: var(--mono); font-size: 12px; }
 .inline { display: flex; gap: 8px; } .inline input { flex: 1; min-width: 0; }
 .row { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; } .row input { margin-top: 2px; flex: none; }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.hot-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.hot { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; border-radius: 16px; background: var(--soft); border: 0; box-shadow: none; color: var(--ink); font-weight: 400; justify-content: flex-start; }
+.hot:hover { background: color-mix(in srgb, var(--soft) 80%, var(--ink) 6%); }
+.hot-covers { display: flex; flex: none; } .hot-covers img { width: 40px; height: 60px; border-radius: 7px; object-fit: cover; background: var(--line); box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.hot-covers img + img { margin-left: -14px; transform: rotate(6deg); }
+.hot-body { flex: 1; min-width: 0; } .hot-line { margin: 0; font-weight: 700; font-size: 15px; line-height: 1.3; } .hot-body small { color: var(--muted); font-size: 12px; }
+.hot-spice { display: block; font-size: 12px; letter-spacing: -1px; line-height: 1; margin-bottom: 3px; }
+.hot-big { display: flex; gap: 14px; align-items: center; } .hot-big .hot-covers img { width: 64px; height: 96px; border-radius: 10px; } .hot-big .hot-covers img + img { margin-left: -22px; }
+.hot-big .hot-line { font-size: 18px; }
 .man-top { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 4px; } .man-top .field:last-child { margin-bottom: 0; }
 #man-kind { display: flex; } #man-kind button { flex: 1; padding-inline: 4px; white-space: nowrap; justify-content: center; }
 .man-cover { position: relative; width: 96px; aspect-ratio: 2 / 3; padding: 0; border-radius: 12px; overflow: hidden; border: 1.5px dashed var(--line-2); background: var(--soft); display: grid; place-items: center; box-shadow: none; }
@@ -474,7 +483,7 @@ body.sheet-open { overflow: hidden; }
 
     <!-- RANKING -->
     <section class="view" id="v-ranking" hidden>
-      <div class="rank-tools"><div class="seg" id="rank-mode" role="group" aria-label="Show as"><button data-mode="list">List</button><button data-mode="tiers">Tiers</button></div><button id="btn-recommend" aria-label="Recommend" title="Recommend to a friend"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="lbl">Recommend</span></button><button id="btn-3x3" aria-label="Make a 3 by 3 image" title="3×3 image"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16"/></svg><span class="lbl">3×3</span></button><button id="btn-rank-share" aria-label="Share image" title="Share image"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6.5A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5V12"/></svg><span class="lbl">Share</span></button></div>
+      <div class="rank-tools"><div class="seg" id="rank-mode" role="group" aria-label="Show as"><button data-mode="list">List</button><button data-mode="tiers">Tiers</button></div><button id="btn-recommend" aria-label="Recommend" title="Recommend to a friend"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="lbl">Recommend</span></button><button id="btn-hot" aria-label="Hot takes" title="Hot takes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.5 3.2 4.5 5.4 4.5 10a4.5 4.5 0 0 1-9 0c0-2.2 1-3.6 2-4.6.2 1.6.9 2.6 1.9 3.1C11 9.3 11.2 6 12 3z"/></svg><span class="lbl">Hot takes</span></button><button id="btn-3x3" aria-label="Make a 3 by 3 image" title="3×3 image"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16"/></svg><span class="lbl">3×3</span></button><button id="btn-rank-share" aria-label="Share image" title="Share image"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6.5A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5V12"/></svg><span class="lbl">Share</span></button></div>
       <div id="rank-filters">
         <div class="chips" id="rank-views" hidden></div>
         <div class="rf-row"><input type="search" id="rank-q" placeholder="Search titles" autocomplete="off" spellcheck="false"><button id="btn-filters">Filters</button></div>
@@ -490,6 +499,7 @@ body.sheet-open { overflow: hidden; }
     <section class="view" id="v-insights" hidden>
       <div class="empty" id="in-empty" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><h2>Nothing to show yet</h2><p class="muted">Import your list in Setup and make some picks.</p></div>
       <div id="in-cards">
+        <div class="card" id="c-hot"><h2>Hot take</h2><div id="in-hot"></div></div>
         <div class="card"><h2>Taste profile</h2><div id="in-taste"></div></div>
         <div class="card"><h2>Authors</h2><p class="small muted">Authors with two or more titles in your ranking, by how high their titles stand on average (100 = your top, 0 = your bottom).</p><div id="in-authors"></div></div>
         <div class="card"><h2>Movers</h2><div id="in-movers"></div></div>
@@ -1573,7 +1583,7 @@ function detail(id) {
   return d;
 }
 
-$('btn-3x3').onclick = open3x3;
+$('btn-3x3').onclick = open3x3; $('btn-hot').onclick = () => openHot();
 $('btn-rank-share').onclick = () => shareImage((S.settings.rankMode || 'list') === 'tiers' ? 'tiers' : 'top');
 document.querySelectorAll('#rank-mode button').forEach(b => b.onclick = () => { S.settings.rankMode = b.dataset.mode; store.set('settings', S.settings); renderBoard(); });
 
@@ -2123,7 +2133,7 @@ function renderInsights() {
   const has = rankedIds().length >= 2;
   $('in-empty').hidden = has; $('in-cards').hidden = !has;
   if (!has) { renderAcct(); return; }
-  for (const f of [renderTaste, renderAuthors, renderMovers, renderOldScores, renderNext, renderWrap, renderMatch]) { try { f(); } catch (e) { console.error(e); } }
+  for (const f of [renderHot, renderTaste, renderAuthors, renderMovers, renderOldScores, renderNext, renderWrap, renderMatch]) { try { f(); } catch (e) { console.error(e); } }
   renderAcct();
 }
 $('wrap-year').onchange = renderWrap;
@@ -3841,6 +3851,113 @@ function openRecap() {
     <div class="cols"><div><h3>Climbed</h3>${up.length ? `<ul class="ilist">${up.map(li).join('')}</ul>` : '<p class="muted small">Nothing climbed yet.</p>'}</div>
       <div><h3>Fell</h3>${down.length ? `<ul class="ilist">${down.map(li).join('')}</ul>` : '<p class="muted small">Nothing fell yet.</p>'}</div></div>`;
   $('sheet-close').onclick = closeSheet;
+}
+
+// ═════════════════════ Hot takes ═════════════════════
+// Where your ranking goes against the AniList crowd, as one-liners to share. Built from community scores and, for
+// "X over Y", picks you actually made. Titles without a community score (your own titles) are left out.
+const HOT_LINES = {
+  over: [t => `${t} is overrated. I said what I said.`, t => `Unpopular opinion: ${t} is mid.`, t => `${t} is fine. Just fine. Nothing more.`, t => `Everyone loves ${t}. I don't get it.`, t => `${t} fans, look away now.`],
+  under: [t => `${t} is peak fiction and nobody is ready for that conversation.`, t => `${t} deserves ten times the love it gets.`, t => `${t} is criminally underrated.`, t => `Hear me out: ${t} is a masterpiece.`],
+  vs: [(a, b) => `${a} is better than ${b}. Fight me.`, (a, b) => `I'd take ${a} over ${b} any day.`, (a, b) => `${a} > ${b}. Not even close.`, (a, b) => `Sorry ${b} fans, ${a} wins.`],
+  goat: [t => `${t} is the best manga ever made.`, t => `My GOAT is ${t} and I'm not taking questions.`],
+  hell: [t => `${t} is in my bottom tier, and it's staying there.`, t => `${t}? Bottom tier. Yes, really.`],
+};
+let hotSpin = 0;
+function hotTakes() {
+  const rows = freshPlan().rows, n = rows.length, I = id => S.items[id];
+  const has = rows.filter(r => I(r.id).meanScore > 0); if (has.length < 10) return null;
+  const rank = {}; rows.forEach((r, i) => { rank[r.id] = i + 1; });
+  const gaps = crowdGaps(rows), pops = has.map(r => I(r.id).pop || 0).sort((a, b) => a - b), popMid = pops[pops.length >> 1];
+  const famous = id => (I(id).pop || 0) > popMid ? 0.1 : 0, out = [];
+  for (const r of has) {
+    const g = gaps[r.id], it = I(r.id);
+    if (g <= -0.3 && it.meanScore >= 75) out.push({ kind: r.rest ? 'hell' : 'over', ids: [r.id], heat: -g + famous(r.id) + (r.rest ? 0.15 : 0) });
+    else if (g >= 0.3 && rank[r.id] <= Math.ceil(n / 3)) out.push({ kind: 'under', ids: [r.id], heat: g });
+  }
+  // X over Y: the last clear pick between two titles, when the crowd scores the loser well above the winner.
+  const last = new Map();
+  for (const e of S.events) if (e.result !== 'tie') last.set([e.a, e.b].sort().join('|'), e.result === 'a' ? [e.a, e.b] : [e.b, e.a]);
+  for (const [w, l] of last.values()) {
+    const W = I(w), L = I(l); if (!W?.meanScore || !L?.meanScore || !rank[w] || !rank[l] || rank[w] > rank[l]) continue;
+    const d = L.meanScore - W.meanScore; if (d >= 8) out.push({ kind: 'vs', ids: [w, l], heat: d / 40 + famous(l) });
+  }
+  const top = rows[0] && I(rows[0].id);
+  if (top?.meanScore && top.meanScore < 80) out.push({ kind: 'goat', ids: [rows[0].id], heat: (82 - top.meanScore) / 20 + 0.3 });
+  out.sort((a, b) => b.heat - a.heat);
+  const used = new Set(), keep = [];
+  let vs = 0;   // "X over Y" adds flavor; at most 6, so the list stays a mix
+  for (const t of out) { if (t.ids.some(id => used.has(id)) || t.kind === 'vs' && vs >= 6) continue; if (t.kind === 'vs') vs++; t.ids.forEach(id => used.add(id)); keep.push(t); }
+  const seen = {};
+  keep.forEach(t => {
+    t.spice = t.heat >= 0.75 ? 3 : t.heat >= 0.5 ? 2 : 1;
+    const L = HOT_LINES[t.kind], k = seen[t.kind] = (seen[t.kind] ?? -1) + 1, f = L[(k + hotSpin) % L.length], [a, b] = t.ids.map(id => I(id).title);   // wordings take turns within each kind
+    t.line = f(a, b);
+    t.facts = t.kind === 'vs' ? `Picked head to head · AniList ${I(t.ids[0]).meanScore}% vs ${I(t.ids[1]).meanScore}%` : `My #${rank[t.ids[0]]} of ${n} · AniList ${I(t.ids[0]).meanScore}%`;
+  });
+  return keep.slice(0, 20);
+}
+const peppers = n => '🌶️'.repeat(n);
+const hotText = t => `🌶️ Hot take: ${t.line}\n(${t.facts})`;
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); toast(done || 'Copied'); } catch { toast("Couldn't copy on this device"); }
+}
+function hotRow(t) {
+  return `<div class="hot-covers">${t.ids.map(id => thumb(S.items[id], '')).join('')}</div><div class="hot-body"><span class="hot-spice" title="Spice: ${t.spice} of 3">${peppers(t.spice)}</span><p class="hot-line">${esc(t.line)}</p><small>${esc(t.facts)}</small></div>`;
+}
+function hotEmpty(T) {
+  return T == null ? 'Rank at least 10 titles from AniList first: hot takes compare your ranking with community scores.'
+    : 'No hot takes yet. Your ranking mostly agrees with the crowd. Boring, but respectable.';
+}
+let hotPick = 0;
+function renderHot() {
+  const el = $('in-hot'); if (!el) return;
+  const T = hotTakes();
+  if (!T?.length) { el.innerHTML = `<p class="small muted">${hotEmpty(T)}</p>`; return; }
+  const pool = T.slice(0, 8), t = pool[hotPick % pool.length];
+  el.innerHTML = `<button class="hot hot-big" id="hot-one">${hotRow(t)}</button>
+    <div class="actions"><button id="hot-next">Another one</button><button id="hot-all">All ${T.length} hot takes</button></div>`;
+  $('hot-one').onclick = () => hotImage(t);
+  $('hot-next').onclick = () => { hotPick++; renderHot(); };
+  $('hot-all').onclick = () => openHot();
+}
+function openHot() {
+  const T = hotTakes();
+  openSheetEl(); document.body.classList.add('sheet-open'); sheetId = null;
+  $('sheet-body').innerHTML = `<div class="sheet-head"><div class="iname"><h2 id="sheet-title">Hot takes</h2><small>Where your ranking goes against the AniList crowd. Tap one to make an image.</small></div><button class="link" id="sheet-close">Close</button></div>
+    ${T?.length ? `<ul class="hot-list">${T.map((t, i) => `<li><button class="hot" data-i="${i}">${hotRow(t)}</button></li>`).join('')}</ul>
+    <div class="actions"><button id="hot-spin">Say them differently</button><button id="hot-copy">Copy all</button></div>` : `<p class="small muted">${hotEmpty(T)}</p>`}`;
+  $('sheet-close').onclick = closeSheet;
+  if (!T?.length) return;
+  $('sheet-body').querySelectorAll('[data-i]').forEach(b => b.onclick = () => hotImage(T[Number(b.dataset.i)], openHot));
+  $('hot-spin').onclick = () => { hotSpin++; openHot(); if (S.view === 'insights') renderHot(); };
+  $('hot-copy').onclick = () => copyText(T.map(hotText).join('\n\n'), 'All hot takes copied');
+}
+async function hotImage(t, back) {
+  toast('Drawing the image…');
+  try {
+    const items = t.ids.map(id => S.items[id]), covers = await loadAll(items), W = 1080, H = 1080;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#2a0f0a'); bg.addColorStop(0.55, '#14100f'); bg.addColorStop(1, '#0f1012');
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    const glow = x.createRadialGradient(W / 2, 330, 40, W / 2, 330, 560); glow.addColorStop(0, 'rgba(255, 98, 40, .32)'); glow.addColorStop(1, 'rgba(255, 98, 40, 0)');
+    x.fillStyle = glow; x.fillRect(0, 0, W, H); x.textBaseline = 'alphabetic'; x.textAlign = 'center';
+    x.fillStyle = '#ff7a45'; x.font = `900 64px ${FONT}`; x.fillText('HOT TAKE', W / 2, 118);
+    x.font = `44px ${FONT}`; x.fillText(peppers(t.spice), W / 2, 178);
+    if (items.length === 2) {
+      drawCover(x, covers.get(items[0].id), items[0], 170, 230, 300, 450); drawCover(x, covers.get(items[1].id), items[1], 610, 230, 300, 450);
+      x.fillStyle = '#ff7a45'; x.beginPath(); x.arc(W / 2, 455, 50, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = `900 54px ${FONT}`; x.fillText('>', W / 2, 474);
+    } else drawCover(x, covers.get(items[0].id), items[0], (W - 300) / 2, 230, 300, 450);
+    x.fillStyle = IMG.ink; let size = 52, ls; do { x.font = `800 ${size}px ${FONT}`; ls = lines(x, t.line, W - 140, 4); size -= 4; } while (ls.length > 3 && size > 32);
+    const lh = size + 14; ls.forEach((l, i) => x.fillText(l, W / 2, 770 + i * lh));
+    x.fillStyle = IMG.muted; x.font = `400 28px ${FONT}`; x.fillText(lines(x, t.facts, W - 140, 1)[0] || '', W / 2, 790 + ls.length * lh);
+    x.font = `600 22px ${FONT}`; x.fillText(`Manga Ranker${S.viewer?.name ? ' · ' + S.viewer.name : ''}`, W / 2, H - 40); x.textAlign = 'left';
+    showImage(c, `manga-hot-take-${new Date().toISOString().slice(0, 10)}.png`, back);
+    if ($('img-back')) $('img-back').textContent = 'Back to hot takes';
+    const acts = document.querySelector('#sheet-body .actions');
+    acts?.insertAdjacentHTML('beforeend', '<button id="hot-copy-one">Copy as text</button>');
+    $('hot-copy-one')?.addEventListener('click', () => copyText(hotText(t), 'Hot take copied'));
+  } catch (e) { toast('Could not draw the image: ' + e.message); }
 }
 
 // ═════════════════════ Your own titles ═════════════════════
