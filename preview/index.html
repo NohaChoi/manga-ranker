@@ -533,6 +533,8 @@ body.sheet-open { overflow: hidden; }
           <div class="stat"><b id="st-ok">0</b><span>already match AniList</span></div>
         </div>
         <label class="row small"><input type="checkbox" id="opt-unsettled"><span>Also push the ones that might change (uses the current best guess)</span></label>
+        <label class="row small"><input type="checkbox" id="opt-auto"><span><b>Auto push.</b> Sends ready scores by itself, about half a minute after you stop picking (at most every 5 minutes)</span></label>
+        <p class="small muted" id="auto-line" hidden></p>
         <div class="actions">
           <button class="primary" id="btn-push" disabled>Push</button>
           <span class="small muted" id="push-est"></span>
@@ -1097,7 +1099,7 @@ function buildPlan() {
     const rest = hell != null && lively && (R[id].mu + 0.8 * R[id].sigma < hell || (R[id].mu < hell && R[id].d >= 3));
     // Probably in Elo hell but not proven yet: compared a little, just enough to confirm it.
     const lowish = hell != null && !rest && R[id].mu < hell && lively;
-    return { id, rank: i + 1, target, settled: settled || rest, rest, lowish, changed, top, bottom, state: !changed ? 'ok' : confident || rest ? 'ready' : 'settling' };
+    return { id, rank: i + 1, target, settled: settled || rest, rest, lowish, changed, top, bottom, sure: confident, state: !changed ? 'ok' : confident || rest ? 'ready' : 'settling' };
   });
   // The ranking counts as settled once 9 in 10 titles have a settled score. (All of them is the wrong goal: an odd
   // pick now and then reopens a title or two, so the last few never stay done.) A "picks to go" count was tried and
@@ -1145,7 +1147,7 @@ function updateMeter() {
   $('m-set').textContent = `${pct}% settled`; $('m-set').title = `${s} of ${n} titles have a settled score for now`;
   $('btn-undo').disabled = !S.events.length && !lastForgot();
   const settling = p.rows.filter(r => r.state === 'settling').length, ready = p.rows.filter(r => r.state === 'ready').length;
-  $('focus-line').textContent = (p.done && n - s && (settling || ready) ? 'Your ranking is settled. More picks only fine-tune it. ' : '') + (settling ? `Showing mostly the ${settling} titles whose score is still uncertain.` : ready ? `${ready} scores are ready. Push them whenever you like, or keep refining.` : 'Your scores are settled. More picks keep refining the order.')
+  $('focus-line').textContent = (p.done && n - s && (settling || ready) ? 'Your ranking is settled. More picks only fine-tune it. ' : '') + (settling ? `Showing mostly the ${settling} titles whose score is still uncertain.` : ready ? (autoOn() && ready <= AUTO.max ? `${ready} score${ready === 1 ? ' is' : 's are'} ready.` : `${ready} scores are ready. Push them whenever you like, or keep refining.`) : 'Your scores are settled. More picks keep refining the order.')
     + (p.rested ? ` ${p.rested} title${p.rested === 1 ? ' is' : 's are'} in Elo hell.` : '');
   renderAcct();
 }
@@ -1202,7 +1204,7 @@ function choose(result) {
   const ev = { id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), t: Date.now(), a: S.pair[0], b: S.pair[1], result };
   const RA = S.ratings[ev.a], RB = S.ratings[ev.b];
   const pA = cdf((RA.mu - RB.mu) / Math.sqrt(2 * BETA * BETA + RA.sigma ** 2 + RB.sigma ** 2)); // chance the ranking gave "a" before this pick
-  S.events.push(ev); S.raw.push(ev); const res = applyEv(S.ratings, ev), alarm = res?.alarm, streak = res?.streak; saveEvents();
+  S.events.push(ev); S.raw.push(ev); const res = applyEv(S.ratings, ev), alarm = res?.alarm, streak = res?.streak; saveEvents(); autoPicked();
   // Once a title's surprise level is high (a run of upsets, or one huge one), keep following it while results
   // keep contradicting its place: a quick re-placement. Small upsets just nudge it like any other pick.
   // Elo hell: never chase a title further down among your least favorites; only follow it if it's climbing out.
@@ -1269,7 +1271,7 @@ function undo() {
     updateMeter(); return;
   }
   if (!last) return;
-  S.events = S.events.filter(e => e.id !== last.id); S.raw = S.raw.filter(e => e.id !== last.id); S.removed.push(last.id); saveEvents(); recompute(); S.placing = null;
+  S.events = S.events.filter(e => e.id !== last.id); S.raw = S.raw.filter(e => e.id !== last.id); S.removed.push(last.id); saveEvents(); autoPicked(); recompute(); S.placing = null;
   tourUndo(last.id); quickUndo(last.id);
   if (S.view !== 'compare') go('compare');
   if (tourOn()) { S.pair = null; renderCompare(); } else if (valid([last.a, last.b])) show([last.a, last.b]);
@@ -1616,33 +1618,40 @@ function renderPush() {
   Object.assign($('r-min'), { min: f.step, max: f.max, step: f.step, value: rg.min });
   Object.assign($('r-max'), { min: f.step, max: f.max, step: f.step, value: rg.max });
   $('fmt-label').textContent = '(your ' + f.label + ' on AniList)';
-  $('opt-unsettled').checked = S.settings.pushUnsettled;
+  $('opt-unsettled').checked = S.settings.pushUnsettled; $('opt-auto').checked = autoOn();
   const p = freshPlan(), cnt = k => p.rows.filter(r => r.state === k).length;
   $('st-ready').textContent = cnt('ready'); $('st-settling').textContent = cnt('settling'); $('st-ok').textContent = cnt('ok');
   renderHist(p);
   const send = toSend(p).filter(r => !S.items[r.id].pendingCreate), pend = changeList(), total = send.length + pend.length;
   const reqs = total ? Math.ceil(Object.keys(S.items).length / 500) + Math.ceil(total / 10) + (pend.some(c => c.kind === 'relink') ? 2 : 0) : 0;
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const f0 = fmt(), off = Object.values(S.items).filter(it => !it.gone && it.score > f0.max).length;
-  const needImport = off > 0 || store.get('scoreVer', 0) < 2;
+  const f0 = fmt(), off = offScale(), needImport = off > 0 || store.get('scoreVer', 0) < 2;
+  const auto = autoOn() ? autoRows(p).length : 0;
+  $('auto-line').hidden = !autoOn();
+  $('auto-line').textContent = auto > AUTO.max ? `Auto push is waiting for you: ${auto} scores would change at once. Check the list below, then press Push.`
+    : (auto ? `${auto} score${auto === 1 ? '' : 's'} will go out ${store.get('autoDue') ? 'soon' : 'after your next pick'}.` : 'Nothing to send by itself right now.')
+    + ' Scores that might change, small changes in Elo hell, scores you changed on AniList yourself and other changes always wait for the button.';
   $('btn-push').disabled = !total || S.pushing || needImport;
   if (needImport && !S.pushing) status('push-status', `${off ? `${off} of your AniList scores don't fit your ${esc(f0.label)}, so they were read on the wrong scale.` : 'This version reads scores more safely.'} Press <b>Update from AniList</b> in Setup first; pushing is paused until then.`, 'warn');
   $('btn-push').textContent = !total ? 'Nothing to push' : 'Push ' + [send.length && plural(send.length, 'score'), pend.length && plural(pend.length, 'other change')].filter(Boolean).join(' + ');
   $('push-est').textContent = total ? `${reqs} AniList request${reqs === 1 ? '' : 's'}, about ${Math.max(3, Math.round(reqs * 2.2))} seconds` : cnt('settling') ? 'Keep comparing: Compare is focused on the titles still settling.' : '';
   if (p.note && !S.pushing && !needImport) status('push-status', p.note, 'warn');
   $('changes').innerHTML = send.map(r => { const it = S.items[r.id]; const up = r.target > (it.score || 0);
-    return `<li><span>${r.rank}. ${esc(it.title)}${r.settled ? '' : ' <span class="small muted">(settling)</span>'}</span><span>${fmtScore(it.score, f)} → <b style="color:var(--${up ? 'up' : 'down'})">${fmtScore(r.target, f)}</b></span></li>`; }).join('');
+    return `<li><span>${r.rank}. ${esc(it.title)}${r.settled ? '' : ' <span class="small muted">(settling)</span>'}${autoOn() && handSet(it) ? ' <span class="small muted">(your own score; waits for Push)</span>' : ''}</span><span>${fmtScore(it.score, f)} → <b style="color:var(--${up ? 'up' : 'down'})">${fmtScore(r.target, f)}</b></span></li>`; }).join('');
   $('plan-card').hidden = !pend.length;
   $('plan-list').innerHTML = pend.map((c, i) => `<li><span>${esc(c.it.title)} <span class="small muted">${esc(c.what)} (${esc(c.why)})</span></span><span><button class="link" data-edit="${esc(c.it.id)}">Edit</button> · <button class="link" data-drop="${i}">${c.kind === 'status' && c.it.autoPlan ? 'Keep as is' : 'Cancel'}</button></span></li>`).join('');
   $('plan-list').querySelectorAll('[data-drop]').forEach(b => b.onclick = () => { dropChange(pend[Number(b.dataset.drop)]); renderPush(); });
   $('plan-list').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEdit(b.dataset.edit));
   $('last-push-card').hidden = !S.pushes.length;
-  $('push-hist').innerHTML = S.pushes.map((h, i) => { const c = h.changes, n = k => c.filter(x => k in (typeof x.after === 'number' ? { score: 1 } : x.after)).length;
+  const older = S.pushes.length - 8;   // the newest eight, the rest on request
+  $('push-hist').innerHTML = S.pushes.slice(0, S.histAll ? undefined : 8).map((h, i) => { const c = h.changes, n = k => c.filter(x => k in (typeof x.after === 'number' ? { score: 1 } : x.after)).length;
     const what = [n('score') && plural(n('score'), 'score'), n('status') && plural(n('status'), 'status change'), n('progress') && plural(n('progress'), 'chapter count')].filter(Boolean).join(', ');
-    return `<li><span>${esc(new Date(h.at).toLocaleString())}<br><span class="small muted">${esc(what || plural(c.length, 'title'))}</span></span><span>${h.undoneAt ? '<span class="small muted">Undone</span>' : `<button class="link" data-undo="${i}">Undo</button>`}</span></li>`; }).join('');
+    return `<li><span>${esc(new Date(h.at).toLocaleString())}<br><span class="small muted">${h.auto ? 'Automatic' : ''}${h.cut ? (h.auto ? ', cut off' : 'Cut off') : ''}${h.auto || h.cut ? ': ' : ''}${esc(what || plural(c.length, 'title'))}</span></span><span>${h.undoneAt ? '<span class="small muted">Undone</span>' : `<button class="link" data-undo="${i}">Undo</button>`}</span></li>`; }).join('') + (older > 0 && !S.histAll ? `<li><button class="link" id="hist-more">Show ${older} older</button></li>` : '');
+  $('hist-more')?.addEventListener('click', () => { S.histAll = true; renderPush(); });
   $('push-hist').querySelectorAll('[data-undo]').forEach(b => b.onclick = () => undoPush(Number(b.dataset.undo)));
   renderAcct();
 }
+const offScale = () => { const max = fmt().max; return Object.values(S.items).filter(it => !it.gone && it.score > max).length; };
 const toSend = p => p.rows.filter(r => r.state === 'ready' || (S.settings.pushUnsettled && r.state === 'settling'));
 function renderHist(p) {
   const f = p.f, vals = f.step < 1 || f.max > 10 ? 10 : f.max;
@@ -1658,11 +1667,17 @@ document.querySelectorAll('input[name=style]').forEach(r => r.onchange = () => {
   const f = fmt(), v = k => snap(Number($(k).value) || f.step, f);
   S.settings.range = { min: v('r-min'), max: v('r-max'), fmt: S.viewer.mediaListOptions.scoreFormat }; saveSettings(); renderPush();
 });
+$('opt-auto').onchange = e => {
+  S.settings.autoPush = e.target.checked ? S.viewer.id : false; saveSettings(); if (!e.target.checked) autoCancel();
+  renderPush(); toast(e.target.checked ? 'Auto push is on' : 'Auto push is off');
+};
 $('opt-unsettled').onchange = e => { S.settings.pushUnsettled = e.target.checked; saveSettings(); renderPush(); };
 
-async function push() {
-  const p = buildPlan(), send = toSend(p).filter(r => !S.items[r.id].pendingCreate), todo = changeList();
-  if ((!send.length && !todo.length) || S.pushing) return;
+// auto: only the scores auto push may send, and no other changes. Returns false if it stopped on an error.
+async function push(auto = false) {
+  const p = buildPlan(), send = auto ? autoRows(p) : toSend(p).filter(r => !S.items[r.id].pendingCreate), todo = auto ? [] : changeList();
+  if ((!send.length && !todo.length) || S.pushing) return true;
+  let ok = true;
   S.pushing = true; $('btn-push').disabled = true;
   const prog = label => (d, t) => status('push-status', `${label}… ${d}/${t}<div class="prog"><i style="width:${d / t * 100}%"></i></div>`);
   const skipped = [], failed = [], done = { scores: 0, status: 0, progress: 0, relinks: 0 }, changes = [];
@@ -1710,7 +1725,7 @@ async function push() {
     for (const r of send) {
       const it = S.items[r.id], e = remote.get(Number(r.id));
       if (!e) { it.gone = true; skipped.push(it.title + ': no longer on your list'); continue; }
-      if ((e.score || 0) !== (it.score || 0)) { it.score = e.score; skipped.push(`${it.title}: score changed on AniList since import, left as is`); continue; }
+      if ((e.score || 0) !== (it.score || 0)) { it.score = e.score; it.handAt = it.seenAt = Date.now(); skipped.push(`${it.title}: score changed on AniList since import, left as is`); continue; }
       const w = get(it, e); w.fields.score = r.target; w.before.score = it.score || 0; w.before.raw = e.raw || 0;   // exact value, so undo restores it exactly
     }
     for (const c of todo.filter(c => c.kind === 'status' || c.kind === 'progress')) {
@@ -1728,19 +1743,22 @@ async function push() {
       }
     }
     const writes = [...W.values()];
+    // Noted before sending: if the app is closed halfway, the next start still knows what may have gone out (see pushRec below).
+    if (writes.length) { store.set('pushRec', { at: Date.now(), cut: true, ...(auto ? { auto: true } : {}), changes: writes.map(w => ({ mediaId: w.mediaId, entryId: w.entryId, before: w.before, after: { ...w.fields } })) }); flushWrites(); }
     const res = await saveEntries(client(), writes, prog('Saving'));
     for (const w of writes) {
       const r = res.get(w.key), it = S.items[w.mediaId];
       if (r instanceof Error || !r) { failed.push(`${it.title}: ${r?.message || 'not saved'}`); continue; }
       const after = {};
-      if ('score' in w.fields) { it.score = after.score = r.score; done.scores++; }
+      if ('score' in w.fields) { it.score = after.score = r.score; it.handAt = 0; done.scores++; }
       if ('status' in w.fields) { it.status = after.status = r.status; delete it.pendingStatus; delete it.forgotAt; delete it.autoPlan; touch(it); done.status++; }
       if ('progress' in w.fields) { it.progress = after.progress = r.progress || 0; delete it.pendingProgress; touch(it); done.progress++; }
       it.seenAt = Date.now();
       changes.push({ mediaId: w.mediaId, entryId: w.entryId, before: w.before, after });
     }
     saveItems(); deriveEvents();
-    if (changes.length) savePushes([{ at: Date.now(), changes }, ...S.pushes]);
+    if (changes.length) savePushes([{ at: Date.now(), changes, ...(auto ? { auto: true } : {}) }, ...S.pushes]);
+    store.set('pushRec', null); if (failed.length) ok = false;
     recompute();
     const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, parts = [];
     if (done.scores) parts.push(pl(done.scores, 'score'));
@@ -1750,16 +1768,66 @@ async function push() {
     if (done.removed) parts.push(pl(done.removed, 'removal'));
     const extra = [...skipped, ...failed];
     status('push-status', `Pushed ${parts.join(', ') || 'nothing'} using ${client().requests} requests.` + (extra.length ? `<br>Not sent: ${extra.map(esc).join('<br>')}` : ''), failed.length ? 'warn' : 'ok');
+    if (auto && done.scores) toast(`${pl(done.scores, 'score')} sent to AniList`);
   } catch (e) {
-    saveItems(); deriveEvents(); recompute();
+    ok = false; saveItems(); keepCutPush(); deriveEvents(); recompute();
     if (e instanceof AuthError) { onAuthError(e); status('push-status', esc(e.message), 'bad'); }
     else logError('Push: ' + e.message), status('push-status', 'Push stopped: ' + esc(e.message) + '. Changes already saved stay saved; press Push again to send the rest.', 'bad');
   }
   S.pushing = false; client().requests = 0; renderPush(); const keep = $('push-status').innerHTML; renderPush(); $('push-status').innerHTML = keep;
+  if (S.view === 'compare') updateMeter();
+  return ok;
 }
-$('btn-push').onclick = push;
+$('btn-push').onclick = () => push();
 
-function savePushes(list) { S.pushes = list.sort((a, b) => b.at - a.at).slice(0, 10); store.set('pushes', S.pushes); store.set('lastPush', null); dirty(); }
+// ── Auto push ──
+// Sends ready scores without the button, a little after you stop picking. Only a pick (or undoing one) on this device
+// sets it off, so just opening the app never writes anything. If the app is closed first, it happens next time.
+const AUTO = { wait: 25e3, gap: 5 * 60e3, max: 20 };   // after the last pick; between two auto pushes; more at once than this waits for you
+let autoTimer = 0, autoTold = false;
+const autoOn = () => !!S.viewer && S.settings.autoPush === S.viewer.id;   // on for the account it was switched on for, never another one
+function autoCancel() { clearTimeout(autoTimer); store.set('autoDue', null); }
+// A score you chose yourself: changed on AniList outside this app, or put back with Undo. Auto push leaves it alone
+// until you press Push. A change that turns out to be your other device's push (it's in the synced history) doesn't count.
+function handSet(it) {
+  if (!it?.handAt) return false;
+  for (const h of S.pushes) for (const c of h.changes) if (String(c.mediaId) === it.id) {
+    const v = typeof c.after === 'number' ? c.after : c.after.score;
+    if (v != null) return !!h.undoneAt || v !== it.score;   // the newest push that touched its score
+  }
+  return true;
+}
+// Titles in Elo hell are 'ready' on a rough guess, which drifts a little with every session. The button sends that guess;
+// auto push only sends their first score, or one that's clearly wrong. (In simulated lists, sending every guess meant
+// about three times as many writes, a third of them putting back a score it had just changed.)
+const autoRows = p => p.rows.filter(r => r.state === 'ready' && (r.sure || !S.items[r.id].score) && !S.items[r.id].pendingCreate && !handSet(S.items[r.id]));
+function autoPicked() { if (!autoOn()) return; if (!store.get('autoDue')) store.set('autoDue', true); autoSchedule(AUTO.wait); }
+function autoSchedule(ms) {
+  clearTimeout(autoTimer); if (!autoOn() || !store.get('autoDue')) return;
+  autoTimer = setTimeout(autoRun, Math.max(ms, store.get('autoAt', 0) + AUTO.gap - Date.now()));
+}
+async function autoRun() {
+  const may = () => autoOn() && S.token && store.get('autoDue') && document.visibilityState === 'visible', busy = () => S.pushing || S.syncing || recentBusy || S.cloudBusy;
+  if (!may()) return;
+  if (busy()) { autoSchedule(3000); return; }
+  if (S.gh?.token) { await cloudSync(); if (!may()) return; if (busy()) { autoSchedule(3000); return; } }   // your other device's picks and pushes first
+  if (offScale() || store.get('scoreVer', 0) < 2) return;   // the Push tab says what to do
+  const n = autoRows(buildPlan()).length;
+  if (n > AUTO.max) { if (!autoTold) { autoTold = true; toast(`${n} scores are ready. Check them in Push`); } if (S.view === 'push') renderPush(); return; }
+  store.set('autoDue', null);   // before sending, so a pick made meanwhile counts again
+  if (!n) return;
+  store.set('autoAt', Date.now());
+  if (!(await push(true)) && autoOn()) store.set('autoDue', true);   // tried again after the next pick, or when you come back
+  if (S.view === 'compare' && !S.busy && !valid(S.pair)) { S.pair = null; renderCompare(); }   // a title on screen was no longer on your list
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSchedule(8000); });
+
+// The newest 10 pushes you made and 20 automatic ones, so auto push doesn't crowd yours out of the history.
+function trimPushes(list) { let own = 0, auto = 0; return list.sort((a, b) => b.at - a.at).filter(h => (h.auto ? ++auto <= 20 : ++own <= 10)); }
+// A push that was cut off while sending goes into the history too, so whatever reached AniList can be undone and isn't
+// mistaken for scores you set yourself. Undo skips the ones that never arrived.
+function keepCutPush() { const r = store.get('pushRec'); if (!r) return; store.set('pushRec', null); savePushes([r, ...S.pushes]); if (r.auto && autoOn()) store.set('autoDue', true); }
+function savePushes(list) { S.pushes = trimPushes(list); store.set('pushes', S.pushes); store.set('lastPush', null); dirty(); }
 async function undoPush(i = 0) {
   const lp = S.pushes[i]; if (!lp || lp.undoneAt || S.pushing) return;
   S.pushing = true; document.querySelectorAll('[data-undo]').forEach(b => { b.disabled = true; });
@@ -1780,7 +1848,8 @@ async function undoPush(i = 0) {
     for (const w of writes) {
       const r = res.get(w.mediaId), it = S.items[w.mediaId];
       if (!r || r instanceof Error || !it) continue;
-      if ('score' in w.fields) it.score = r.score;
+      if ('score' in w.fields) { it.score = r.score; it.handAt = Date.now(); }   // you wanted this one back: auto push leaves it
+      it.seenAt = Date.now();
       if ('status' in w.fields) it.status = r.status;
       if ('progress' in w.fields) it.progress = r.progress || 0;
       n++;
@@ -3101,7 +3170,7 @@ $('btn-diag').onclick = async () => {
     scoring: fmtKey() || 'unknown', connected: !!S.viewer, lastImport: S.lastSync ? new Date(S.lastSync).toISOString() : null,
     titles: Object.values(S.items).filter(it => !it.gone).length, ranked: rankedIds().length, picks: S.events.length, undone: S.removed.length, relinks: Object.values(S.aliases).filter(a => a.to).length,
     eloHell: p?.rested ?? null, readyToPush: p ? p.rows.filter(r => r.state === 'ready').length : null, otherChanges: changeList().length,
-    pushes: S.pushes.map(h => ({ at: new Date(h.at).toISOString(), titles: h.changes.length, undone: !!h.undoneAt })),
+    pushes: S.pushes.map(h => ({ at: new Date(h.at).toISOString(), titles: h.changes.length, auto: !!h.auto, undone: !!h.undoneAt })),
     sync: S.gh?.token ? { on: true, last: S.gh.at ? new Date(S.gh.at).toISOString() : null, error: S.cloudErr || null } : { on: false },
     appUpdates: IS_APP ? { token: !!store.get('updToken'), error: UPD.err || null } : undefined,
     settings: set, errors: ERRS.slice(-15).map(e => `${new Date(e.t).toISOString()} ${e.m}`),
@@ -3162,7 +3231,7 @@ let resetArmed = 0;
 $('btn-reset').onclick = () => {
   if (Date.now() - resetArmed > 3000) { resetArmed = Date.now(); $('btn-reset').textContent = 'Tap again to erase'; setTimeout(() => $('btn-reset').textContent = 'Erase on this device', 3000); return; }
   S.items = {}; S.events = []; S.raw = []; S.aliases = {}; S.removed = []; S.pushes = []; S.lastSync = null; S.pair = null; S.quick = null; S.gh = null;
-  ['items', 'events', 'aliases', 'removed', 'lastPush', 'pushes', 'lastSync', 'gh'].forEach(k => store.set(k, null)); recompute(); renderSetup();
+  autoCancel(); ['items', 'events', 'aliases', 'removed', 'lastPush', 'pushes', 'lastSync', 'gh'].forEach(k => store.set(k, null)); recompute(); renderSetup();
   toast('Erased on this device. AniList and your sync copy are untouched.');
 };
 
@@ -3191,6 +3260,7 @@ function applyEntry(e, initial) {
     const finished = e.status === 'COMPLETED' && old.status !== 'COMPLETED' && old.status !== 'REPEATING';
     if (reread || more || finished) { old.resetAt = Date.now(); old.resetSigma = reread ? 0.75 : 0.5; touch(old); out.reopened = true; }
   }
+  const byHand = old && !initial && !old.pendingCreate && (old.score || 0) !== (e.score || 0);   // see handSet
   const it = S.items[mid] = Object.assign(old || { id: String(mid), baseScore: e.score || 0, excluded: false, addedAt: Date.now() }, {
     entryId: e.id, status: e.status, score: e.score || 0, gone: false, seenAt: Date.now(),
     title: old?.customTitle || e.media.title.userPreferred, aniTitle: e.media.title.userPreferred, cover: e.media.coverImage?.large || '', color: e.media.coverImage?.color || '',
@@ -3198,7 +3268,7 @@ function applyEntry(e, initial) {
     progress: e.progress || 0, chapters: e.media.chapters || 0, readAt, completedAt: e.completedAt, startedAt: e.startedAt,
     genres: e.media.genres || [], meanScore: e.media.meanScore || 0, notes: e.notes || '', repeat: e.repeat || 0,
     tags: (e.media.tags || []).filter(t => !t.isMediaSpoiler && t.rank >= 40).map(t => [t.name, t.rank]),
-  }, mediaExtras(e.media));
+  }, mediaExtras(e.media), byHand ? { handAt: Date.now() } : {});
   // A title that was unscored at first import gets its first real score as its starting point.
   if (!it.baseScore && e.score) it.baseScore = e.score;
   // A queued Planning move that already happened on AniList is done.
@@ -3323,7 +3393,7 @@ function mergeData(b) {
   const bp = b.pushes || (b.lastPush ? [b.lastPush] : []), byAt = new Map(S.pushes.map(p => [p.at, p]));
   for (const p of bp) { const l = byAt.get(p.at); if (!l) { byAt.set(p.at, p); gotNew = true; } else if (p.undoneAt && !l.undoneAt) { l.undoneAt = p.undoneAt; gotNew = true; } }
   if (S.pushes.some(p => !bp.find(q => q.at === p.at && !!q.undoneAt === !!p.undoneAt))) remoteStale = true;
-  S.pushes = [...byAt.values()].sort((x, y) => y.at - x.at).slice(0, 10);
+  S.pushes = trimPushes([...byAt.values()]);
   for (const it of Object.values(S.items)) if (it.customTitle) it.title = it.customTitle;
   deriveEvents();
   if (gotNew) {
@@ -3452,7 +3522,7 @@ function applyRestore(snap) {
   if (snap.settings) { S.settings = Object.assign(S.settings, snap.settings); S.settingsAt = now; store.set('settings', S.settings); store.set('settingsAt', now); }
   store.set('events', S.raw); store.set('removed', S.removed); store.set('aliases', S.aliases); saveItems();
   deriveEvents(); recompute(); S.pair = null; S.placing = null; S.quick = null; S.tour = null; saveTour?.();
-  closeSheet(); toast('Restored. Syncing it to your other devices…'); cloudSync();
+  autoCancel(); closeSheet(); toast('Restored. Syncing it to your other devices…'); cloudSync();
 }
 
 let cloudTimer = null;
@@ -4212,7 +4282,9 @@ go(rankedIds().length >= 2 ? 'compare' : 'setup');
 // A token remembered here or by the Mihon linker: confirm it still works, quietly.
 if (S.token && !S.viewer) connect(S.token, !!store.get('token'));
 if (S.gh?.token) cloudSync();
+keepCutPush();
 if (S.viewer && S.token) checkRecent(true);
+autoSchedule(10e3);
 setTimeout(() => coverBroken(Object.values(S.items).filter(it => !it.gone && !it.cover && !it.relinkedTo).map(it => it.id)), 4000);
 renderWarn(); applyLook(); moveTabInd(); document.fonts?.ready.then(moveTabInd);
 window.APP_READY = true;
