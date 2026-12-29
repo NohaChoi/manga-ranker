@@ -2515,7 +2515,10 @@ function showChampion() {
 // ═════════════════════ Covers saved on the phone ═════════════════════
 // In the app, each cover is downloaded once into the app's own storage and shown from there: Compare loads instantly
 // and works with a bad signal. If a saved file goes missing, the image falls back to AniList's copy.
-const COV = { map: store.get('coverFiles', {}), queue: [], busy: 0 };
+const COV = { map: store.get('coverFiles', {}), queue: [], busy: 0, dir: null };
+// Android doesn't create the folder when it downloads a file into it, so every download failed until it exists.
+// Making it again when it's already there is an error that can be ignored.
+const coverDir = () => COV.dir ||= (async () => { try { await plug('Filesystem').mkdir({ path: 'covers', directory: 'DATA', recursive: true }); } catch {} })();
 function coverSrc(it) {
   if (!it?.cover) return '';
   if (!IS_APP || !it.id || !CAP?.convertFileSrc || it.cover.startsWith('data:')) return it.cover;   // your own covers are already on the device
@@ -2529,7 +2532,7 @@ function pumpCovers() {
   while (COV.busy < 3 && COV.queue.length) {
     const { id, url } = COV.queue.shift(); COV.busy++;
     const ext = (/\.(jpe?g|png|webp|gif)(\?|$)/i.exec(url) || [, 'jpg'])[1];
-    plug('Filesystem').downloadFile({ url, path: `covers/${id}.${ext}`, directory: 'DATA', recursive: true })
+    coverDir().then(() => plug('Filesystem').downloadFile({ url, path: `covers/${id}.${ext}`, directory: 'DATA' }))
       .then(r => { if (r?.path) { COV.map[id] = { url, path: r.path }; store.set('coverFiles', COV.map); } })
       .catch(() => {})
       .finally(() => { COV.busy--; pumpCovers(); if (S.view === 'setup' && !$('c-covers').hidden) renderCovers(); });
@@ -2550,16 +2553,21 @@ function coverBroken(ids) {
 }
 async function fixCovers() {
   const ids = [...COVFIX.queue], wait = COVFIX.wait; COVFIX.queue.clear(); COVFIX.wait = [];
-  const old = new Map(); let changed = false;
+  const old = new Map(), same = new Set(), left = new Set(ids); let changed = false;
   try {
     for (let i = 0; i < ids.length; i += 50) {
       const { data } = await client().gql('query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id coverImage { large color } } } }', { ids: ids.slice(i, i + 50).map(Number) });
       for (const m of data.Page?.media || []) {
         const it = S.items[m.id], url = m.coverImage?.large || '';
         if (it && url && url !== it.cover) { if (it.cover) old.set(it.cover, it); it.cover = url; it.color = m.coverImage.color || it.color; changed = true; }
+        else if (it && url) same.add(url);
       }
+      ids.slice(i, i + 50).forEach(id => left.delete(id));
     }
   } catch (e) { logError('Cover refresh: ' + e.message); }
+  left.forEach(id => COVFIX.tried.delete(id));   // the lookup itself failed (no signal, say): these may be tried again
+  // The address was right, so the picture only failed to load that time: load it once more.
+  document.querySelectorAll('img[data-remote]').forEach(im => { if (same.has(im.dataset.remote) && im.complete && !im.naturalWidth) im.src = im.dataset.remote; });
   if (changed) {
     saveItems();
     // Swap the new address into covers already on screen (this also fixes the two in Compare).
@@ -2724,19 +2732,37 @@ function renderTaste() {
 const IMG = { bg: '#121315', card: '#1d1e22', ink: '#ececea', muted: '#a0a2a7', accent: '#7d9cff', line: '#2c2e32', neg: '#fb923c', tiers: ['#ff7f7f', '#ffbf7f', '#ffdf7f', '#bfef7f', '#7fdfdf', '#8fbfff', '#c79fe0'] };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const coverCache = new Map();
+// Gets a cover in a form that can be drawn. A cover already shown on screen sits in the browser's cache as a copy that
+// AniList sent without permission to draw it, and the browser refuses to use that copy here. So when the first try
+// fails, ask AniList for a fresh one ('reload' skips the cache); in the app, the phone can also fetch it itself.
+async function grabCover(url) {
+  for (const cache of ['default', 'reload']) {
+    try { const r = await fetch(url, { mode: 'cors', cache }); return r.ok ? await createImageBitmap(await r.blob()) : null; } catch {}
+  }
+  if (IS_APP) try {
+    const r = await http().get({ url, responseType: 'blob' });
+    if (typeof r.data === 'string' && r.data) { const im = new Image(); im.src = 'data:image/jpeg;base64,' + r.data; await im.decode(); return im; }
+  } catch {}
+  return null;
+}
 function loadCover(it) {
   const url = coverSrc(it); if (!url) return Promise.resolve(null);
-  if (!coverCache.has(url)) coverCache.set(url, (async () => {
-    try { const r = await fetch(url, { mode: 'cors' }); if (r.ok) return await createImageBitmap(await r.blob()); } catch {}
-    if (IS_APP) try {
-      const r = await http().get({ url, responseType: 'blob' });
-      if (typeof r.data === 'string' && r.data) { const im = new Image(); im.src = 'data:image/jpeg;base64,' + r.data; await im.decode(); return im; }
-    } catch {}
-    return null;
-  })());
+  if (!coverCache.has(url)) {
+    // A copy saved on the phone that can't be read: use AniList's.
+    const p = grabCover(url).then(img => img || (url !== it.cover ? grabCover(it.cover) : null));
+    coverCache.set(url, p); p.then(img => { if (!img) coverCache.delete(url); });   // a failure isn't remembered, so the next image tries again
+  }
   return coverCache.get(url);
 }
-async function loadAll(items) { const out = new Map(); for (let i = 0; i < items.length; i += 8) await Promise.all(items.slice(i, i + 8).map(async it => out.set(it.id, await loadCover(it)))); return out; }
+// All covers for one image. Any that can't be loaded are looked up on AniList again (the address may have changed),
+// for up to 8 seconds: with no signal the image is made without them.
+async function loadAll(items, load = loadCover) {
+  const out = new Map(), get = async list => { for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map(async it => out.set(it.id, await load(it)))); };
+  await get(items);
+  const missing = items.filter(it => !out.get(it.id));
+  if (missing.length && await Promise.race([coverBroken(missing.map(it => it.id)), new Promise(ok => setTimeout(ok, 8000, false))])) await get(missing);
+  return out;
+}
 function lines(x, text, maxW, max) {
   const words = String(text).split(/\s+/), out = []; let cur = '';
   for (const w of words) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; }
@@ -2898,14 +2924,9 @@ function open3x3() {
 }
 async function img3x3(ids, o) {
   // The grid draws covers large, so it asks AniList for the bigger cover first (same address with /large/ in place of
-  // /medium/) and falls back to the usual one.
-  const items = ids.map(id => (id ? S.items[id] : null)), covers = new Map();
-  await Promise.all(items.filter(Boolean).map(async it => {
-    const big = /\/cover\/medium\//.test(it.cover || '') ? await loadCover({ cover: it.cover.replace('/cover/medium/', '/cover/large/') }) : null;
-    covers.set(it.id, big || await loadCover(it));
-  }));
-  const missing = items.filter(it => it && !covers.get(it.id)).map(it => it.id);
-  if (missing.length && await coverBroken(missing)) await Promise.all(missing.map(async id => covers.set(id, await loadCover(S.items[id]))));
+  // /medium/) and falls back to the usual one: older covers, like Death's Game's, have no bigger version.
+  const items = ids.map(id => (id ? S.items[id] : null)), covers = await loadAll(items.filter(Boolean), async it =>
+    (/\/cover\/medium\//.test(it.cover || '') && await loadCover({ cover: it.cover.replace('/cover/medium/', '/cover/large/') })) || loadCover(it));
   const CW = 300, CH = 450, G = 10, P = 30, TH = o.titles ? 76 : 0, HH = o.head ? 110 : 0;
   const W = P * 2 + CW * 3 + G * 2, H = P * 2 + HH + (CH + TH) * 3 + G * 2;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
